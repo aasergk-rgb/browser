@@ -72,7 +72,7 @@ object WebViewSetup {
 
     @SuppressLint("SetJavaScriptEnabled")
     fun create(context: Context, host: WebHost, incognito: Boolean = false): WebView {
-        val wv = WebView(context)
+        val wv = KumoWebView(context)
         configure(wv, host)
         return wv
     }
