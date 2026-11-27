@@ -709,7 +709,7 @@ open class MainActivity : BaseWebActivity() {
             v.findViewById<TextView>(R.id.tab_title).text =
                 if (t.isHome) getString(R.string.new_tab) else t.title.ifBlank { displayUrl(t.url) }
             val icon = v.findViewById<ImageView>(R.id.tab_icon)
-            if (t.isHome) icon.setImageResource(R.drawable.ic_cloud_logo)
+            if (t.isHome) icon.setImageResource(R.drawable.ic_prism_logo)
             else icon.setImageBitmap(t.icon ?: Favicons.iconOrLetter(this@MainActivity, t.url, t.title, dp(16)))
             val thumb = v.findViewById<ImageView>(R.id.tab_thumb)
             if (t.thumb != null) thumb.setImageBitmap(t.thumb) else thumb.setImageDrawable(null)
@@ -884,7 +884,7 @@ open class MainActivity : BaseWebActivity() {
         } else {
             title.text = getString(R.string.app_name)
             host.text = getString(R.string.start_page)
-            icon.setImageResource(R.drawable.ic_cloud_logo)
+            icon.setImageResource(R.drawable.ic_prism_logo)
             star.isVisible = false
         }
 

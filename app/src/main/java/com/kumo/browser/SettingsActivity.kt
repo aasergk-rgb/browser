@@ -68,7 +68,7 @@ class SettingsActivity : AppCompatActivity() {
                 AdBlocker.allowList().toList().forEach { AdBlocker.setAllowed(requireContext(), it, false) }
                 allowStatus(); true
             }
-            findPreference<Preference>("about")?.summary = "Kumo Browser ${BuildConfig.VERSION_NAME}\n" +
+            findPreference<Preference>("about")?.summary = "Prism ${BuildConfig.VERSION_NAME}\n" +
                     (androidx.webkit.WebViewCompat.getCurrentWebViewPackage(requireContext())?.let { "WebView ${it.versionName}" } ?: "")
         }
     }

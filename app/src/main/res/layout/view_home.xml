@@ -21,7 +21,7 @@
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="56dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/ic_cloud_logo" />
+            android:src="@drawable/ic_prism_logo" />
 
         <TextView
             android:id="@+id/home_title"
@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="4dp"
-            android:text="Kumo"
+            android:text="Prism"
             android:textAppearance="?attr/textAppearanceHeadlineMedium"
             android:textColor="?attr/colorOnSurface"
             android:textStyle="bold" />

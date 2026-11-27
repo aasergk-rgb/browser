@@ -17,7 +17,7 @@ public class LaunchActivity extends Activity {
         try {
             startActivity(i);
         } catch (Exception e) {
-            Toast.makeText(this, "Kumo Browser is not installed", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Prism is not installed", Toast.LENGTH_LONG).show();
         }
         finish();
         overridePendingTransition(0, 0);

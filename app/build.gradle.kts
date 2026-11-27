@@ -19,8 +19,8 @@ android {
         applicationId = "com.kumo.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.1.0"
+        versionCode = 6
+        versionName = "2.2.0"
     }
 
     signingConfigs {

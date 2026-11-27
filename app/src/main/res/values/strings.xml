@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Kumo Browser</string>
+    <string name="app_name">Prism</string>
     <string name="url_hint">検索またはURLを入力</string>
     <string name="tabs">タブ</string>
     <string name="menu">メニュー</string>
@@ -88,7 +88,7 @@
     <string name="install_method_apk">アプリとしてインストール（アイコンにバッジなし・推奨）</string>
     <string name="install_method_shortcut">ショートカットとして追加</string>
     <string name="webapk_permission_title">インストールの許可が必要です</string>
-    <string name="webapk_permission_msg">Webサイトを本物のアプリとしてインストールするには、Kumo Browser に「不明なアプリのインストール」を許可してください。\n\n許可して戻ると、自動でインストールを続けます。</string>
+    <string name="webapk_permission_msg">Webサイトを本物のアプリとしてインストールするには、Prism に「不明なアプリのインストール」を許可してください。\n\n許可して戻ると、自動でインストールを続けます。</string>
     <string name="open_settings">設定を開く</string>
     <string name="webapk_building">アプリを作成しています…</string>
     <string name="webapk_failed">インストールに失敗しました: %1$s</string>
@@ -144,15 +144,15 @@
     <string name="pref_gestures">ジェスチャー</string>
     <string name="pref_gestures_sum">アドレスバーを左右にスワイプ: タブ切り替え\nアドレスバーを上にスワイプ: タブ一覧\nアドレスバーを長押し: URLをコピー\n戻るボタンを長押し: 履歴</string>
 
-    <string name="private_mode">スーパープライベート</string>
-    <string name="private_tab">プライベート</string>
-    <string name="new_private_tab">新しいプライベートタブ</string>
-    <string name="open_in_private">プライベートタブで開く</string>
-    <string name="open_in_new_private_tab">新しいプライベートタブで開く</string>
-    <string name="private_search_hint">プライベートで検索</string>
+    <string name="private_mode">Vault</string>
+    <string name="private_tab">Vault</string>
+    <string name="new_private_tab">新しい Vault タブ</string>
+    <string name="open_in_private">Vault で開く</string>
+    <string name="open_in_new_private_tab">新しい Vault タブで開く</string>
+    <string name="private_search_hint">Vault で検索</string>
     <string name="private_close_all">すべて消去して閉じる</string>
     <string name="normal_mode">通常モード</string>
-    <string name="private_unsupported">スーパープライベートには Android 9 以上が必要です</string>
+    <string name="private_unsupported">Vault には Android 9 以上が必要です</string>
     <string name="private_protections">有効な保護</string>
     <string name="private_feat_isolated">・通常のタブとは別のプロセス・別の保存領域で動作（Cookie・ログイン・キャッシュを共有しません）</string>
     <string name="private_feat_wipe">・履歴・タブ・アイコンを一切保存せず、%1$s</string>
@@ -163,10 +163,10 @@
     <string name="private_feat_https">・HTTPS のみで接続</string>
     <string name="private_feat_misc">・スクリーンショット禁止・最近のアプリに中身を表示しない・キーボードに学習させない・戻るときは指紋/画面ロックで解除</string>
     <string name="private_note">※ 通信内容そのものを隠すものではありません。接続先や通信事業者からの匿名性が必要な場合はVPNやTorを併用してください。</string>
-    <string name="private_locked">プライベートタブはロックされています</string>
+    <string name="private_locked">Vault はロックされています</string>
     <string name="private_unlock">ロックを解除</string>
-    <string name="private_unlock_title">スーパープライベート</string>
-    <string name="private_unlock_sub">プライベートタブを表示するには認証してください</string>
+    <string name="private_unlock_title">Vault</string>
+    <string name="private_unlock_sub">Vault を開くには認証してください</string>
     <string name="adblock_strong">最強ブロック</string>
     <string name="adblock_tile_strong">最強ブロック\n%1$d件</string>
     <string name="javascript">JavaScript</string>
@@ -174,7 +174,7 @@
     <string name="js_off">JavaScript を無効にしました</string>
     <string name="https_failed">%1$s は HTTPS に対応していません</string>
     <string name="open_http">HTTPで開く</string>
-    <string name="pref_private">スーパープライベート</string>
+    <string name="pref_private">Vault（プライベートモード）</string>
     <string name="pref_private_lock">戻るときにロック解除を要求</string>
     <string name="pref_private_lock_sum">指紋・顔・画面ロックで認証します</string>
     <string name="pref_private_wipe">自動消去</string>
@@ -182,5 +182,5 @@
     <string name="pref_private_js">JavaScript を有効にする</string>
     <string name="pref_private_fp">フィンガープリント対策</string>
     <string name="pref_private_fp_sum">一部のサイトで表示や動作が変わる場合があります</string>
-    <string name="shortcut_private">プライベートタブ</string>
+    <string name="shortcut_private">Vault</string>
 </resources>
