@@ -50,6 +50,29 @@ object WebViewSetup {
         return "window.__KUMO_BG__=$bg;\n$base"
     }
 
+    private var adblockCache: String? = null
+
+    private fun adblockScript(c: Context): String {
+        val base = adblockCache ?: c.assets.open("adblock.js").bufferedReader().use { it.readText() }
+            .also { adblockCache = it }
+        val allow = org.json.JSONArray(AdBlocker.allowList().toList()).toString()
+        return "window.__KUMO_AB_ALLOW__=$allow;\n$base"
+    }
+
+    /** (Re)inject the ad blocking script if the ad block configuration changed. Applies from the next page load. */
+    @SuppressLint("RequiresFeature")
+    fun syncAdblock(wv: WebView) {
+        AdBlocker.refresh(wv.context)
+        val ver = AdBlocker.configVersion
+        if (wv.getTag(R.id.tag_ab_version) == ver) return
+        wv.setTag(R.id.tag_ab_version, ver)
+        (wv.getTag(R.id.tag_ab_script) as? androidx.webkit.ScriptHandler)?.remove()
+        wv.setTag(R.id.tag_ab_script, null)
+        if (AdBlocker.enabled && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            wv.setTag(R.id.tag_ab_script, WebViewCompat.addDocumentStartJavaScript(wv, adblockScript(wv.context), setOf("*")))
+        }
+    }
+
     private const val THEME_JS = """(function(){var m=document.querySelector('meta[name="theme-color"]');return m?m.content:'';})()"""
 
     fun mobileUserAgent(c: Context): String = WebSettings.getDefaultUserAgent(c)
@@ -113,6 +136,8 @@ object WebViewSetup {
         if (hasDocStart) {
             WebViewCompat.addDocumentStartJavaScript(wv, bridgeScript(c), setOf("*"))
         }
+        AdBlocker.init(c)
+        syncAdblock(wv)
 
         wv.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -126,8 +151,15 @@ object WebViewSetup {
                 return openExternal(view, url)
             }
 
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? =
+                AdBlocker.intercept(view, request.url, request.isForMainFrame)
+
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                if (!hasDocStart) view.evaluateJavascript(bridgeScript(view.context), null)
+                AdBlocker.onPageStarted(view, url)
+                if (!hasDocStart) {
+                    view.evaluateJavascript(bridgeScript(view.context), null)
+                    if (AdBlocker.activeFor(view)) view.evaluateJavascript(adblockScript(view.context), null)
+                }
                 host.onPageStarted(view, url)
                 host.onUrlChanged(view, url)
             }

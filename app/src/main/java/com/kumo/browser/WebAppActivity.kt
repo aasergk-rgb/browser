@@ -148,12 +148,17 @@ class WebAppActivity : BaseWebActivity() {
         val pm = PopupMenu(this, anchor)
         pm.menuInflater.inflate(R.menu.webapp_menu, pm.menu)
         pm.menu.findItem(R.id.action_forward).isEnabled = webView.canGoForward()
+        pm.menu.findItem(R.id.action_adblock).apply {
+            title = adblockMenuTitle(webView)
+            isChecked = AdBlocker.enabled && !AdBlocker.isAllowed(webView.url?.let { Uri.parse(it).host })
+        }
         pm.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_reload -> webView.reload()
                 R.id.action_forward -> webView.goForward()
                 R.id.action_home -> webView.loadUrl(app.startUrl)
                 R.id.action_pip -> enterPip()
+                R.id.action_adblock -> toggleAdblockForSite(webView)
                 R.id.action_open_browser -> openInBrowser(webView.url ?: app.startUrl)
                 R.id.action_share -> webView.url?.let { u ->
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), null))

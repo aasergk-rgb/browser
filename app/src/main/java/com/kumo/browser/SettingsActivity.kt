@@ -32,6 +32,42 @@ class SettingsActivity : AppCompatActivity() {
                 Toast.makeText(requireContext(), R.string.cleared, Toast.LENGTH_SHORT).show()
                 true
             }
+            AdBlocker.init(requireContext())
+            val upd = findPreference<Preference>("adblock_update")!!
+            fun status() {
+                val t = AdBlocker.lastUpdated(requireContext())
+                val date = if (t == 0L) getString(R.string.pref_adblock_never)
+                else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(t))
+                upd.summary = getString(R.string.pref_adblock_status, AdBlocker.domainCount(), date)
+            }
+            status()
+            fun runUpdate() {
+                upd.summary = getString(R.string.pref_adblock_updating)
+                AdBlocker.update(requireContext()) { ok, _ ->
+                    if (!isAdded) return@update
+                    status()
+                    if (!ok) Toast.makeText(requireContext(), R.string.pref_adblock_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+            upd.setOnPreferenceClickListener { runUpdate(); true }
+            findPreference<Preference>("adblock_list")?.setOnPreferenceChangeListener { _, _ ->
+                android.os.Handler(android.os.Looper.getMainLooper()).post { runUpdate() }
+                true
+            }
+            findPreference<Preference>("adblock")?.setOnPreferenceChangeListener { _, v ->
+                AdBlocker.setEnabled(requireContext(), v as Boolean); true
+            }
+            val allowPref = findPreference<Preference>("adblock_allow_list")!!
+            fun allowStatus() {
+                val l = AdBlocker.allowList().filter { !it.startsWith("www.") }.sorted()
+                allowPref.summary = if (l.isEmpty()) getString(R.string.pref_adblock_allow_none)
+                else l.joinToString(", ") + "\n" + getString(R.string.pref_adblock_allow_clear)
+            }
+            allowStatus()
+            allowPref.setOnPreferenceClickListener {
+                AdBlocker.allowList().toList().forEach { AdBlocker.setAllowed(requireContext(), it, false) }
+                allowStatus(); true
+            }
             findPreference<Preference>("about")?.summary = "Kumo Browser ${BuildConfig.VERSION_NAME}\n" +
                     (androidx.webkit.WebViewCompat.getCurrentWebViewPackage(requireContext())?.let { "WebView ${it.versionName}" } ?: "")
         }

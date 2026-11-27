@@ -307,7 +307,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
 
     override fun onResume() {
         super.onResume()
-        allWebViews().forEach { it.onResume() }
+        allWebViews().forEach { it.onResume(); WebViewSetup.syncAdblock(it) }
     }
 
     override fun onStop() {
@@ -330,6 +330,28 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
             pipReceiverRegistered = false
         }
         super.onDestroy()
+    }
+
+    /** Toggle ad blocking for the site shown in [wv] and reload. */
+    protected fun toggleAdblockForSite(wv: WebView) {
+        val host = wv.url?.let { Uri.parse(it).host } ?: return
+        if (!AdBlocker.enabled) {
+            AdBlocker.setEnabled(this, true)
+            if (AdBlocker.isAllowed(host)) AdBlocker.setAllowed(this, host, false)
+        } else {
+            AdBlocker.setAllowed(this, host, !AdBlocker.isAllowed(host))
+        }
+        allWebViews().forEach { WebViewSetup.syncAdblock(it) }
+        wv.reload()
+        val on = AdBlocker.activeFor(wv) || (AdBlocker.enabled && !AdBlocker.isAllowed(host))
+        Toast.makeText(this, getString(if (on) R.string.adblock_on_site else R.string.adblock_off_site, host), Toast.LENGTH_SHORT).show()
+    }
+
+    protected fun adblockMenuTitle(wv: WebView?): String {
+        val host = wv?.url?.let { Uri.parse(it).host }
+        val on = AdBlocker.enabled && !AdBlocker.isAllowed(host)
+        val n = wv?.let { AdBlocker.blockedCount(it) } ?: 0
+        return if (on) getString(R.string.adblock_menu_on, n) else getString(R.string.adblock_menu_off)
     }
 
     /** Destroy a web view safely. */

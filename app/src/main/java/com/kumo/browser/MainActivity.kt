@@ -248,6 +248,10 @@ class MainActivity : BaseWebActivity() {
         pm.menuInflater.inflate(R.menu.main_menu, pm.menu)
         pm.menu.findItem(R.id.action_forward).isEnabled = wv?.canGoForward() == true
         pm.menu.findItem(R.id.action_back).isEnabled = wv?.canGoBack() == true
+        pm.menu.findItem(R.id.action_adblock).apply {
+            title = adblockMenuTitle(wv)
+            isChecked = wv != null && AdBlocker.enabled && !AdBlocker.isAllowed(wv.url?.let { Uri.parse(it).host })
+        }
         pm.menu.findItem(R.id.action_desktop).isChecked = wv?.let { WebViewSetup.isDesktop(it) } == true
         pm.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -256,6 +260,7 @@ class MainActivity : BaseWebActivity() {
                 R.id.action_reload -> wv?.reload()
                 R.id.action_new_tab -> newTab(Prefs.homePage(this))
                 R.id.action_pip -> enterPip()
+                R.id.action_adblock -> wv?.let { toggleAdblockForSite(it) }
                 R.id.action_install -> wv?.let { WebAppInstaller.start(this, it) }
                 R.id.action_webapps -> showWebApps()
                 R.id.action_desktop -> wv?.let {

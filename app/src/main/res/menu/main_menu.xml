@@ -5,6 +5,7 @@
     <item android:id="@+id/action_reload" android:title="@string/reload" />
     <item android:id="@+id/action_new_tab" android:title="@string/new_tab" />
     <item android:id="@+id/action_pip" android:title="@string/pip" />
+    <item android:id="@+id/action_adblock" android:title="@string/adblock" android:checkable="true" />
     <item android:id="@+id/action_install" android:title="@string/install_as_app" />
     <item android:id="@+id/action_webapps" android:title="@string/installed_apps" />
     <item android:id="@+id/action_desktop" android:title="@string/desktop_site" android:checkable="true" />

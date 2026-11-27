@@ -3,4 +3,6 @@
     <item name="tag_favicon" type="id" />
     <item name="tag_desktop" type="id" />
     <item name="tag_find" type="id" />
+    <item name="tag_ab_script" type="id" />
+    <item name="tag_ab_version" type="id" />
 </resources>

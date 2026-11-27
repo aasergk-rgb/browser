@@ -67,4 +67,21 @@
     <string name="pref_clear">閲覧データを削除</string>
     <string name="pref_clear_sum">Cookie・キャッシュ・サイトデータを削除します</string>
     <string name="pref_about">このアプリについて</string>
+
+    <string name="adblock">広告ブロック</string>
+    <string name="adblock_menu_on">広告ブロック: オン（%1$d件ブロック）</string>
+    <string name="adblock_menu_off">広告ブロック: このサイトではオフ</string>
+    <string name="adblock_on_site">%1$s で広告ブロックを有効にしました</string>
+    <string name="adblock_off_site">%1$s で広告ブロックを無効にしました</string>
+    <string name="pref_adblock">広告ブロック</string>
+    <string name="pref_adblock_sum">広告・トラッカーをブロックし、YouTube / YouTube Music の広告を除去・スキップします（変更は再読み込み後に反映）</string>
+    <string name="pref_adblock_list">フィルターリスト</string>
+    <string name="pref_adblock_update">フィルターリストを今すぐ更新</string>
+    <string name="pref_adblock_status">%1$d ドメイン ・ 最終更新: %2$s</string>
+    <string name="pref_adblock_never">未更新（内蔵リストのみ）</string>
+    <string name="pref_adblock_updating">更新中…</string>
+    <string name="pref_adblock_failed">更新に失敗しました</string>
+    <string name="pref_adblock_allow">広告ブロックを無効にしたサイト</string>
+    <string name="pref_adblock_allow_none">なし</string>
+    <string name="pref_adblock_allow_clear">タップでリストを空にします</string>
 </resources>

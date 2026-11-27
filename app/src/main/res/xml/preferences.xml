@@ -14,6 +14,32 @@
             app:title="@string/pref_auto_pip"
             app:summary="@string/pref_auto_pip_sum" />
     </PreferenceCategory>
+    <PreferenceCategory app:title="@string/pref_adblock" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="adblock"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_adblock"
+            app:summary="@string/pref_adblock_sum" />
+        <ListPreference
+            app:key="adblock_list"
+            app:defaultValue="pgl"
+            app:dependency="adblock"
+            app:entries="@array/adblock_list_names"
+            app:entryValues="@array/adblock_list_values"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_adblock_list"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:key="adblock_update"
+            app:dependency="adblock"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_adblock_update" />
+        <Preference
+            app:key="adblock_allow_list"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_adblock_allow" />
+    </PreferenceCategory>
     <PreferenceCategory app:title="@string/pref_general" app:iconSpaceReserved="false">
         <ListPreference
             app:key="search_engine"

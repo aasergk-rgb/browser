@@ -14,4 +14,14 @@
         <item>yahoo</item>
         <item>brave</item>
     </string-array>
+    <string-array name="adblock_list_names">
+        <item>Peter Lowe\'s list（軽量・推奨）</item>
+        <item>StevenBlack hosts（強力）</item>
+        <item>AdAway</item>
+    </string-array>
+    <string-array name="adblock_list_values">
+        <item>pgl</item>
+        <item>stevenblack</item>
+        <item>adaway</item>
+    </string-array>
 </resources>
