@@ -24,4 +24,12 @@
         <item>stevenblack</item>
         <item>adaway</item>
     </string-array>
+    <string-array name="bar_position_names">
+        <item>下（片手で操作しやすい）</item>
+        <item>上</item>
+    </string-array>
+    <string-array name="bar_position_values">
+        <item>bottom</item>
+        <item>top</item>
+    </string-array>
 </resources>

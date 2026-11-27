@@ -36,8 +36,28 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:text="@string/install_note"
-        android:textColor="@color/text_secondary"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="13sp" />
+
+    <RadioGroup
+        android:id="@+id/install_method"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp">
+
+        <RadioButton
+            android:id="@+id/install_method_apk"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="@string/install_method_apk" />
+
+        <RadioButton
+            android:id="@+id/install_method_shortcut"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/install_method_shortcut" />
+    </RadioGroup>
 
     <CheckBox
         android:id="@+id/install_toolbar"

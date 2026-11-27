@@ -253,6 +253,7 @@ object WebAppInstaller {
         val toolbarCheck = v.findViewById<CheckBox>(R.id.install_toolbar)
         val topCheck = v.findViewById<CheckBox>(R.id.install_from_top)
         val desktopCheck = v.findViewById<CheckBox>(R.id.install_desktop)
+        val asApk = v.findViewById<android.widget.RadioButton>(R.id.install_method_apk)
         nameEdit.setText(info.name)
         desktopCheck.isChecked = WebViewSetup.isDesktop(webView)
         val adaptive = makeAdaptiveIcon(info.icon, info.name, info.theme)
@@ -264,14 +265,16 @@ object WebAppInstaller {
             .setPositiveButton(R.string.install) { _, _ ->
                 val name = nameEdit.text.toString().trim().ifBlank { info.name }
                 val finalIcon = if (info.icon == null) makeAdaptiveIcon(null, name, info.theme) else adaptive
+                val id = UUID.randomUUID().toString().replace("-", "").take(12)
                 val app = WebApp(
-                    id = UUID.randomUUID().toString().take(12),
+                    id = id,
                     name = name,
                     startUrl = if (topCheck.isChecked) info.scope else info.startUrl,
                     scope = info.scope,
                     themeColor = info.theme,
                     showToolbar = toolbarCheck.isChecked,
                     desktopMode = desktopCheck.isChecked,
+                    packageName = if (asApk.isChecked) com.kumo.browser.webapk.WebApkInstaller.packageNameFor(id) else null,
                 )
                 install(activity, app, finalIcon)
             }
@@ -282,6 +285,11 @@ object WebAppInstaller {
     fun install(activity: Activity, app: WebApp, adaptiveIcon: Bitmap) {
         WebAppStore.save(activity, app)
         WebAppStore.saveIcon(activity, app.id, makeSquareIcon(adaptiveIcon))
+        WebAppStore.saveAdaptiveIcon(activity, app.id, adaptiveIcon)
+        if (app.packageName != null) {
+            com.kumo.browser.webapk.WebApkInstaller.install(activity, app, adaptiveIcon)
+            return
+        }
         val shortcut = ShortcutInfoCompat.Builder(activity, "webapp_${app.id}")
             .setShortLabel(app.name)
             .setLongLabel(app.name)
@@ -297,6 +305,7 @@ object WebAppInstaller {
     }
 
     fun uninstall(activity: Activity, app: WebApp) {
+        com.kumo.browser.webapk.WebApkInstaller.uninstall(activity, app)
         WebAppStore.delete(activity, app.id)
         try {
             ShortcutManagerCompat.disableShortcuts(activity, listOf("webapp_${app.id}"), activity.getString(R.string.app_removed))

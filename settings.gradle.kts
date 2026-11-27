@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "KumoBrowser"
-include(":app")
+include(":app", ":webapk-template")

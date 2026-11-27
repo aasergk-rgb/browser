@@ -46,8 +46,7 @@ class WebAppActivity : BaseWebActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent.data?.lastPathSegment
-        val found = id?.let { WebAppStore.get(this, it) }
+        val found = WebAppStore.fromUri(this, intent.data)
         if (found == null) {
             Toast.makeText(this, R.string.app_removed, Toast.LENGTH_LONG).show()
             finishAndRemoveTask()

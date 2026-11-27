@@ -1,9 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="toolbar_bg">#1B1D21</color>
-    <color name="urlbar_bg">#2B2E34</color>
-    <color name="text_primary">#E8EAED</color>
-    <color name="text_secondary">#9AA3AE</color>
-    <color name="tab_selected">#243450</color>
     <color name="web_bg">#121212</color>
 </resources>

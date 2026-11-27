@@ -19,8 +19,14 @@ object Prefs {
     fun desktopDefault(c: Context) = sp(c).getBoolean(KEY_DESKTOP, false)
     fun javascript(c: Context) = sp(c).getBoolean(KEY_JS, true)
     fun thirdPartyCookies(c: Context) = sp(c).getBoolean(KEY_THIRD_PARTY_COOKIES, true)
-    fun homePage(c: Context): String =
-        sp(c).getString(KEY_HOME, null)?.takeIf { it.isNotBlank() } ?: "https://www.google.com/"
+    /** Custom home page URL, or null for the built-in start page. */
+    fun customHomePage(c: Context): String? =
+        sp(c).getString(KEY_HOME, null)?.trim()?.takeIf { it.isNotBlank() }?.let { resolveInput(c, it) }
+    fun homePage(c: Context): String = customHomePage(c) ?: "https://www.google.com/"
+    fun barOnTop(c: Context) = sp(c).getString("bar_position", "bottom") == "top"
+    fun pullToRefresh(c: Context) = sp(c).getBoolean("pull_to_refresh", true)
+    fun searchSuggestions(c: Context) = sp(c).getBoolean("search_suggestions", true)
+    fun searchEngine(c: Context) = sp(c).getString(KEY_SEARCH, "google") ?: "google"
 
     fun searchUrl(c: Context, query: String): String {
         val q = android.net.Uri.encode(query)
@@ -36,7 +42,7 @@ object Prefs {
     /** Turns user input into a URL (direct URL or search). */
     fun resolveInput(c: Context, input: String): String {
         val t = input.trim()
-        if (t.isEmpty()) return homePage(c)
+        if (t.isEmpty()) return "about:blank"
         if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://.*").matches(t) || t.startsWith("about:") ||
             t.startsWith("data:") || t.startsWith("javascript:")) return t
         if (!t.contains(' ') && (Regex("^[^\\s/]+\\.[a-zA-Z]{2,}(:\\d+)?(/.*)?$").matches(t) ||

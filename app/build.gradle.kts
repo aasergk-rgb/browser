@@ -19,8 +19,8 @@ android {
         applicationId = "com.kumo.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "2.0.0"
     }
 
     signingConfigs {
@@ -65,4 +65,17 @@ dependencies {
     implementation("androidx.media:media:1.7.0")
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation("com.android.tools.build:apksig:8.7.3")
 }
+
+// Bundle the WebAPK template (built from :webapk-template) into the app's assets
+val webapkAssetsDir = layout.buildDirectory.dir("generated/webapk-assets")
+val copyWebApkTemplate by tasks.registering(Copy::class) {
+    dependsOn(":webapk-template:assembleRelease")
+    from(project(":webapk-template").layout.buildDirectory.file("outputs/apk/release/webapk-template-release-unsigned.apk"))
+    into(webapkAssetsDir)
+    rename { "webapk_template.apk" }
+}
+android.sourceSets["main"].assets.srcDir(webapkAssetsDir)
+tasks.named("preBuild") { dependsOn(copyWebApkTemplate) }

@@ -1,5 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory app:title="@string/pref_appearance" app:iconSpaceReserved="false">
+        <ListPreference
+            app:key="bar_position"
+            app:defaultValue="bottom"
+            app:entries="@array/bar_position_names"
+            app:entryValues="@array/bar_position_values"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_bar_position"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            app:key="pull_to_refresh"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_pull_refresh" />
+        <Preference
+            app:key="gestures"
+            app:iconSpaceReserved="false"
+            app:selectable="false"
+            app:title="@string/pref_gestures"
+            app:summary="@string/pref_gestures_sum" />
+    </PreferenceCategory>
     <PreferenceCategory app:title="@string/pref_media" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             app:key="background_play"
@@ -49,12 +70,18 @@
             app:iconSpaceReserved="false"
             app:title="@string/pref_search"
             app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            app:key="search_suggestions"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_search_suggest"
+            app:summary="@string/pref_search_suggest_sum" />
         <EditTextPreference
             app:key="home_page"
-            app:defaultValue="https://www.google.com/"
+            app:defaultValue=""
             app:iconSpaceReserved="false"
             app:title="@string/pref_home"
-            app:useSimpleSummaryProvider="true" />
+            app:summary="@string/pref_home_sum" />
         <SwitchPreferenceCompat
             app:key="desktop_default"
             app:defaultValue="false"

@@ -42,7 +42,7 @@ Android 用の軽量ブラウザです。Android System WebView（オープン�
 
 ## インストール
 
-`dist/KumoBrowser-1.1.0.apk` を端末にコピーして開いてください（「提供元不明のアプリ」の許可が必要です）。
+`dist/KumoBrowser-2.0.0.apk` を端末にコピーして開いてください（「提供元不明のアプリ」の許可が必要です）。
 対応: Android 8.0 以上
 
 ## ビルド

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/toolbar_bg">
+    android:background="?attr/colorSurfaceContainer">
 
     <LinearLayout
         android:id="@+id/content"
@@ -10,85 +11,49 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <LinearLayout
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:background="@color/toolbar_bg"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingEnd="4dp">
-
-            <EditText
-                android:id="@+id/url_bar"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_urlbar"
-                android:drawableStart="@drawable/ic_search_small"
-                android:drawablePadding="8dp"
-                android:hint="@string/url_hint"
-                android:imeOptions="actionGo|flagNoExtractUi"
-                android:importantForAutofill="no"
-                android:inputType="textUri"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:selectAllOnFocus="true"
-                android:singleLine="true"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary"
-                android:textSize="15sp" />
-
-            <FrameLayout
-                android:id="@+id/tabs_button"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/tabs">
-
-                <TextView
-                    android:id="@+id/tab_count"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_tab_count"
-                    android:gravity="center"
-                    android:textColor="@color/text_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </FrameLayout>
-
-            <ImageButton
-                android:id="@+id/menu_button"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/menu"
-                android:src="@drawable/ic_more"
-                app:tint="@color/text_primary"
-                xmlns:app="http://schemas.android.com/apk/res-auto" />
-        </LinearLayout>
-
-        <ProgressBar
-            android:id="@+id/progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:indeterminate="false"
-            android:max="100"
-            android:progressTint="@color/brand"
-            android:progressBackgroundTint="@android:color/transparent"
+        <include
+            android:id="@+id/find_bar"
+            layout="@layout/view_findbar"
             android:visibility="gone" />
 
         <FrameLayout
-            android:id="@+id/web_container"
+            android:id="@+id/page_area"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:background="@color/web_bg" />
+            android:layout_weight="1">
+
+            <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+                android:id="@+id/swipe_refresh"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <FrameLayout
+                    android:id="@+id/web_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@color/web_bg" />
+            </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+            <include
+                android:id="@+id/home_view"
+                layout="@layout/view_home"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <include
+            android:id="@+id/address_bar"
+            layout="@layout/view_addressbar" />
     </LinearLayout>
+
+    <include
+        android:id="@+id/search_overlay"
+        layout="@layout/view_search"
+        android:visibility="gone" />
+
+    <include
+        android:id="@+id/tab_switcher"
+        layout="@layout/view_tabs"
+        android:visibility="gone" />
 
     <FrameLayout
         android:id="@+id/fullscreen_container"
