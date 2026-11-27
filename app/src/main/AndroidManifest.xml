@@ -50,6 +50,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.APP_BROWSER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -97,6 +100,20 @@
                 <data android:host="pkg" />
             </intent-filter>
         </activity>
+
+        <!-- Super Private mode: separate process = separate cookies / storage / cache / memory -->
+        <activity
+            android:name=".PrivateActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="false"
+            android:label="@string/private_mode"
+            android:launchMode="singleTask"
+            android:process=":private"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="com.kumo.browser.private"
+            android:theme="@style/Theme.Kumo.Private"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".LibraryActivity"

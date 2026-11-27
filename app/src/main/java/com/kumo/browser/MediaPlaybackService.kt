@@ -39,6 +39,7 @@ class MediaPlaybackService : Service() {
         @Volatile private var running = false
 
         fun update(c: Context) {
+            if (!MediaHub.serviceEnabled) return
             val s = MediaHub.state
             val hasSession = MediaHub.activeWebView != null && (s.playing || s.position > 0 || s.duration > 0)
             if (!hasSession) {

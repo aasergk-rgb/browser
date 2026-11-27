@@ -61,6 +61,38 @@
             app:iconSpaceReserved="false"
             app:title="@string/pref_adblock_allow" />
     </PreferenceCategory>
+    <PreferenceCategory app:title="@string/pref_private" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="private_lock"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_private_lock"
+            app:summary="@string/pref_private_lock_sum" />
+        <ListPreference
+            app:key="private_autowipe"
+            app:defaultValue="5"
+            app:entries="@array/private_wipe_names"
+            app:entryValues="@array/private_wipe_values"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_private_wipe"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            app:key="private_https_only"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_private_https" />
+        <SwitchPreferenceCompat
+            app:key="private_antifp"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_private_fp"
+            app:summary="@string/pref_private_fp_sum" />
+        <SwitchPreferenceCompat
+            app:key="private_js"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="@string/pref_private_js" />
+    </PreferenceCategory>
     <PreferenceCategory app:title="@string/pref_general" app:iconSpaceReserved="false">
         <ListPreference
             app:key="search_engine"

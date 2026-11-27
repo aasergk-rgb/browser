@@ -47,6 +47,9 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         private const val EXTRA_PIP_CMD = "cmd"
     }
 
+    /** Super Private mode (isolated process, nothing persisted). */
+    open val isPrivate: Boolean = false
+
     /** The WebView currently shown to the user. */
     abstract val currentWebView: WebView?
 
@@ -98,7 +101,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
                 }
             }
         })
-        if (Build.VERSION.SDK_INT >= 33 &&
+        if (!isPrivate && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -117,6 +120,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
 
     override fun onMediaStateChanged(webView: WebView, state: MediaState) {
         if (!isOwnWebView(webView)) return
+        if (isPrivate) { updatePipParams(); return }
         MediaHub.ownerLabel = ownerLabel()
         val intent = ownerIntent()
         MediaHub.ownerIntentFactory = { intent }
@@ -267,7 +271,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         val wv = currentWebView ?: return
-        if (Prefs.autoPip(this) && !inPip && MediaHub.isVideoPlayingIn(wv)) {
+        if (!isPrivate && Prefs.autoPip(this) && !inPip && MediaHub.isVideoPlayingIn(wv)) {
             enterPip()
         }
     }
@@ -312,10 +316,10 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
 
     override fun onStop() {
         super.onStop()
-        if (Prefs.backgroundPlay(this) && !inPip) {
+        if (!isPrivate && Prefs.backgroundPlay(this) && !inPip) {
             currentWebView?.let { if (MediaHub.isPlayingIn(it)) MediaHub.command("bg", 1.0) }
         }
-        if (!Prefs.backgroundPlay(this) && !inPip) {
+        if ((isPrivate || !Prefs.backgroundPlay(this)) && !inPip) {
             // Background playback disabled -> behave like a normal browser
             allWebViews().forEach { if (MediaHub.isPlayingIn(it)) MediaHub.command("pause") }
             allWebViews().forEach { it.onPause() }

@@ -19,8 +19,8 @@ android {
         applicationId = "com.kumo.browser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.0.0"
+        versionCode = 5
+        versionName = "2.1.0"
     }
 
     signingConfigs {
@@ -67,6 +67,7 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("com.android.tools.build:apksig:8.7.3")
+    implementation("androidx.biometric:biometric:1.1.0")
 }
 
 // Bundle the WebAPK template (built from :webapk-template) into the app's assets

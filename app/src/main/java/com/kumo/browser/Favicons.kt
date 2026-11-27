@@ -15,6 +15,8 @@ import java.util.concurrent.Executors
 /** Favicon cache (memory + disk, keyed by host) and letter-icon fallback. */
 object Favicons {
     private val mem = LruCache<String, Bitmap>(200)
+    /** False in Super Private mode: icons are only kept in memory. */
+    var diskEnabled = true
     private val io = Executors.newSingleThreadExecutor()
 
     private fun dir(c: Context) = File(c.cacheDir, "favicons").apply { mkdirs() }
@@ -26,6 +28,7 @@ object Favicons {
         val old = mem.get(k)
         if (old != null && old.width >= bmp.width) return
         mem.put(k, bmp)
+        if (!diskEnabled) return
         val app = c.applicationContext
         io.execute {
             try { File(dir(app), "$k.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } } catch (_: Exception) {}
@@ -35,6 +38,7 @@ object Favicons {
     fun get(c: Context, url: String): Bitmap? {
         val k = key(url)
         mem.get(k)?.let { return it }
+        if (!diskEnabled) return null
         val f = File(dir(c), "$k.png")
         if (!f.exists()) return null
         return BitmapFactory.decodeFile(f.absolutePath)?.also { mem.put(k, it) }

@@ -32,4 +32,20 @@
         <item>bottom</item>
         <item>top</item>
     </string-array>
+    <string-array name="private_wipe_names">
+        <item>アプリを離れたらすぐ消去</item>
+        <item>バックグラウンドで1分後</item>
+        <item>バックグラウンドで5分後</item>
+        <item>バックグラウンドで15分後</item>
+        <item>バックグラウンドで60分後</item>
+        <item>閉じたときのみ</item>
+    </string-array>
+    <string-array name="private_wipe_values">
+        <item>0</item>
+        <item>1</item>
+        <item>5</item>
+        <item>15</item>
+        <item>60</item>
+        <item>-1</item>
+    </string-array>
 </resources>

@@ -12,6 +12,28 @@
     <style name="ThemeOverlay.Kumo.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="android:navigationBarColor">?attr/colorSurfaceContainerLow</item>
     </style>
+    <!-- Super Private mode: always dark, purple accent -->
+    <style name="Theme.Kumo.Private" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#C3B1FF</item>
+        <item name="colorOnPrimary">#2B1A63</item>
+        <item name="colorPrimaryContainer">#46378A</item>
+        <item name="colorOnPrimaryContainer">#E8DDFF</item>
+        <item name="colorSecondaryContainer">#3D3550</item>
+        <item name="colorSurface">#15121C</item>
+        <item name="colorSurfaceContainerLowest">#100D16</item>
+        <item name="colorSurfaceContainerLow">#1A1622</item>
+        <item name="colorSurfaceContainer">#1E1A27</item>
+        <item name="colorSurfaceContainerHigh">#292333</item>
+        <item name="colorSurfaceContainerHighest">#342D40</item>
+        <item name="colorOnSurface">#ECE6F2</item>
+        <item name="colorOnSurfaceVariant">#BBB2C9</item>
+        <item name="android:windowBackground">?attr/colorSurfaceContainer</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Kumo.BottomSheet</item>
+    </style>
+
     <style name="Theme.Kumo.WebApp" parent="Theme.Kumo">
         <item name="android:windowBackground">@color/web_bg</item>
     </style>

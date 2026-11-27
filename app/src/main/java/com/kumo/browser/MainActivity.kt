@@ -52,7 +52,7 @@ import java.util.Collections
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
-class MainActivity : BaseWebActivity() {
+open class MainActivity : BaseWebActivity() {
 
     companion object {
         const val HOME = "kumo:home"
@@ -109,8 +109,10 @@ class MainActivity : BaseWebActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (isPrivate) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         setContentView(R.layout.activity_main)
         bindViews()
+        if (isPrivate) setupPrivateUi()
         setupInsets()
         setupAddressBar()
         setupSearch()
@@ -122,9 +124,35 @@ class MainActivity : BaseWebActivity() {
         swipe.setOnRefreshListener { currentWebView?.reload() }
         swipe.setOnChildScrollUpCallback { _, _ -> (currentWebView?.scrollY ?: 0) > 0 || currentTab?.isHome == true }
 
-        if (!restoreTabs()) newTab(null)
+        if (isPrivate || !restoreTabs()) newTab(null)
         handleIntent(intent)
     }
+
+    private fun setupPrivateUi() {
+        // incognito keyboard for every text field we own
+        val noLearn = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        searchInput.imeOptions = searchInput.imeOptions or noLearn
+        findInput.imeOptions = findInput.imeOptions or noLearn
+        addressText.hint = getString(R.string.private_search_hint)
+        homeView.findViewById<ImageView>(R.id.home_logo).setImageResource(R.drawable.ic_incognito_logo)
+        homeView.findViewById<TextView>(R.id.home_title).setText(R.string.private_mode)
+        homeView.findViewById<View>(R.id.home_private).isVisible = true
+        homeView.findViewById<TextView>(R.id.home_search_hint).setText(R.string.private_search_hint)
+        homeView.findViewById<View>(R.id.home_private_close).setOnClickListener { exitPrivate() }
+        val proto = buildString {
+            append(getString(R.string.private_feat_isolated)).append('\n')
+            append(getString(R.string.private_feat_wipe, Prefs.privateAutoWipeMinutes(this@MainActivity).let {
+                if (it <= 0) getString(R.string.private_wipe_on_close) else getString(R.string.private_wipe_after, it) })).append('\n')
+            append(getString(R.string.private_feat_blocker)).append('\n')
+            if (Prefs.privateAntiFingerprint(this@MainActivity)) append(getString(R.string.private_feat_fp)).append('\n')
+            if (Prefs.privateHttpsOnly(this@MainActivity)) append(getString(R.string.private_feat_https)).append('\n')
+            append(getString(R.string.private_feat_misc))
+        }
+        homeView.findViewById<TextView>(R.id.home_private_text).text = proto
+    }
+
+    /** Close every private tab, wipe all data and kill the isolated process. Overridden in PrivateActivity. */
+    protected open fun exitPrivate() {}
 
     private fun bindViews() {
         root = findViewById(R.id.root)
@@ -170,7 +198,7 @@ class MainActivity : BaseWebActivity() {
         super.onResume()
         applyBarPosition()
         swipe.isEnabled = Prefs.pullToRefresh(this)
-        com.kumo.browser.webapk.WebApkInstaller.resumePending(this)
+        if (!isPrivate) com.kumo.browser.webapk.WebApkInstaller.resumePending(this)
         if (currentTab?.isHome == true) refreshHome()
     }
 
@@ -340,6 +368,7 @@ class MainActivity : BaseWebActivity() {
     }
 
     private fun saveTabs() {
+        if (isPrivate) return
         val arr = JSONArray()
         tabs.forEach { t ->
             val u = if (t.isHome) HOME else (t.pendingUrl ?: t.webView.url ?: t.url)
@@ -593,7 +622,8 @@ class MainActivity : BaseWebActivity() {
         suggestToken++
     }
 
-    private fun go(url: String) {
+    private fun go(raw: String) {
+        val url = if (isPrivate) secureUrl(raw) else raw
         closeSearch()
         val tab = currentTab ?: newTab(null)
         loadUrl(tab, url)
@@ -624,7 +654,7 @@ class MainActivity : BaseWebActivity() {
                 suggestions.clear(); suggestions += head; suggestions += local
                 suggestAdapter.notifyDataSetChanged()
             }
-            if (query.isNotEmpty() && Prefs.searchSuggestions(this)) {
+            if (query.isNotEmpty() && Prefs.searchSuggestions(this) && !isPrivate) {
                 Thread.sleep(120)
                 if (token != suggestToken) return@execute
                 val remote = fetchSuggestions(query).filter { !it.equals(query, true) }.take(6)
@@ -784,7 +814,7 @@ class MainActivity : BaseWebActivity() {
 
     private fun refreshHome() {
         val size = dp(32)
-        val apps = WebAppStore.all(this)
+        val apps = if (isPrivate) emptyList() else WebAppStore.all(this)
         appsAdapter.items = apps.map { app ->
             Shortcut(app.name, WebAppStore.loadIcon(this, app.id), { startActivity(WebAppStore.launchIntent(this, app.id)) })
         }
@@ -798,7 +828,7 @@ class MainActivity : BaseWebActivity() {
             }
         }
         val markHosts = marks.mapNotNull { Uri.parse(it.url).host }.toSet()
-        val top = db.topSites(12).filter { Uri.parse(it.url).host !in markHosts }.take(8)
+        val top = if (isPrivate) emptyList() else db.topSites(12).filter { Uri.parse(it.url).host !in markHosts }.take(8)
         topAdapter.items = top.map { s ->
             Shortcut(s.title.ifBlank { displayUrl(s.url) }.take(20), Favicons.iconOrLetter(this, s.url, s.title, size), { openFromHome(s.url) }) {
                 ActionSheet(this, s.url)
@@ -882,8 +912,10 @@ class MainActivity : BaseWebActivity() {
         val pageHost = Uri.parse(tab.url).host
         val adOn = AdBlocker.enabled && !AdBlocker.isAllowed(pageHost)
         val blocked = AdBlocker.blockedCount(wv)
+        if (isPrivate) { showPrivateTiles(v, dialog, tab, wv, onPage); return }
         val tiles = mutableListOf(
             Tile(R.drawable.ic_add, getString(R.string.new_tab)) { newTab(null); openSearch(null) },
+            Tile(R.drawable.ic_incognito, getString(R.string.private_tab)) { openPrivate(null) },
             Tile(R.drawable.ic_pip, getString(R.string.pip_short)) { enterPip() },
             Tile(R.drawable.ic_install, getString(R.string.install_short)) {
                 if (onPage) WebAppInstaller.start(this, wv) else toast(R.string.install_not_possible)
@@ -909,6 +941,10 @@ class MainActivity : BaseWebActivity() {
                 finishAndRemoveTask()
             },
         )
+        fillTiles(v, dialog, tiles)
+    }
+
+    private fun fillTiles(v: View, dialog: BottomSheetDialog, tiles: List<Tile>) {
         val grid = v.findViewById<GridLayout>(R.id.menu_grid)
         for (t in tiles) {
             val tv = LayoutInflater.from(this).inflate(R.layout.item_menu_tile, grid, false)
@@ -922,6 +958,78 @@ class MainActivity : BaseWebActivity() {
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
         dialog.show()
+    }
+
+    private fun showPrivateTiles(v: View, dialog: BottomSheetDialog, tab: Tab, wv: WebView, onPage: Boolean) {
+        val blocked = AdBlocker.blockedCount(wv)
+        val adOn = AdBlocker.activeFor(wv)
+        val tiles = listOf(
+            Tile(R.drawable.ic_add, getString(R.string.new_private_tab)) { newTab(null); openSearch(null) },
+            Tile(R.drawable.ic_pip, getString(R.string.pip_short)) { enterPip() },
+            Tile(R.drawable.ic_shield, if (adOn && onPage) getString(R.string.adblock_tile_strong, blocked) else getString(R.string.adblock_strong), adOn) {
+                if (onPage) toggleAdblockForSite(wv)
+            },
+            Tile(R.drawable.ic_desktop, getString(R.string.desktop_site), WebViewSetup.isDesktop(wv)) {
+                WebViewSetup.setDesktopMode(wv, !WebViewSetup.isDesktop(wv)); if (onPage) wv.reload()
+            },
+            Tile(R.drawable.ic_code, getString(R.string.javascript), wv.settings.javaScriptEnabled) {
+                val on = !wv.settings.javaScriptEnabled
+                tabs.forEach { it.webView.settings.javaScriptEnabled = on }
+                toast(if (on) R.string.js_on else R.string.js_off)
+                if (onPage) wv.reload()
+            },
+            Tile(R.drawable.ic_search, getString(R.string.find_in_page)) { if (onPage) showFind() },
+            Tile(R.drawable.ic_download, getString(R.string.downloads)) {
+                try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) } catch (_: Exception) {}
+            },
+            Tile(R.drawable.ic_cloud_small, getString(R.string.normal_mode)) {
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            },
+            Tile(R.drawable.ic_fire, getString(R.string.private_close_all), true) { exitPrivate() },
+        )
+        fillTiles(v, dialog, tiles)
+    }
+
+    private fun openPrivate(url: String?) {
+        if (!PrivateMode.supported()) { toast(R.string.private_unsupported); return }
+        val i = Intent(this, PrivateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (url != null) i.action = Intent.ACTION_VIEW
+        if (url != null) i.data = Uri.parse(url)
+        startActivity(i)
+    }
+
+    // ---------------- Private mode: HTTPS-only & tracking parameter removal ----------------
+    private val httpAllowed = HashSet<String>()
+    private val upgraded = HashSet<String>()
+
+    private fun secureUrl(url: String): String {
+        var u = UrlCleaner.clean(url)
+        val p = Uri.parse(u)
+        if (p.scheme == "http" && Prefs.privateHttpsOnly(this) && p.host != null && p.host !in httpAllowed) {
+            upgraded += p.host!!
+            u = "https" + u.removePrefix("http")
+        }
+        return u
+    }
+
+    override fun shouldOverride(view: WebView, url: Uri, isMainFrame: Boolean, hasGesture: Boolean): Boolean {
+        if (!isPrivate || !isMainFrame) return false
+        val s = url.toString()
+        val secured = secureUrl(s)
+        if (secured != s) { view.loadUrl(secured); return true }
+        return false
+    }
+
+    override fun onMainFrameError(view: WebView, url: Uri, errorCode: Int) {
+        if (!isPrivate || url.scheme != "https") return
+        val host = url.host ?: return
+        if (host !in upgraded || host in httpAllowed) return
+        Snackbar.make(root, getString(R.string.https_failed, host), Snackbar.LENGTH_INDEFINITE)
+            .setAnchorView(addressBar)
+            .setAction(R.string.open_http) {
+                httpAllowed += host
+                view.loadUrl("http" + url.toString().removePrefix("https"))
+            }.show()
     }
 
     private fun openLibrary(page: Int) {
@@ -996,7 +1104,8 @@ class MainActivity : BaseWebActivity() {
         val sheet = ActionSheet(this, link ?: image)
         val parent = currentTab
         if (!link.isNullOrBlank() && !link.startsWith("javascript:")) {
-            sheet.add(R.drawable.ic_open_new, R.string.open_in_new_tab) { newTab(link, parent = parent) }
+            sheet.add(R.drawable.ic_open_new, if (isPrivate) R.string.open_in_new_private_tab else R.string.open_in_new_tab) { newTab(link, parent = parent) }
+            if (!isPrivate) sheet.add(R.drawable.ic_incognito, R.string.open_in_private) { openPrivate(link) }
             sheet.add(R.drawable.ic_tab_bg, R.string.open_in_background) {
                 val t = newTab(link, select = false, parent = parent)
                 t.url = link
@@ -1067,7 +1176,7 @@ class MainActivity : BaseWebActivity() {
         if (t.isHome) return
         t.title = title ?: ""
         val u = view.url
-        if (u != null && !title.isNullOrBlank()) io.execute { db.updateTitle(u, title) }
+        if (!isPrivate && u != null && !title.isNullOrBlank()) io.execute { db.updateTitle(u, title) }
     }
 
     override fun onIcon(view: WebView, icon: Bitmap?) {
@@ -1107,7 +1216,7 @@ class MainActivity : BaseWebActivity() {
         val t = tabOf(view) ?: return
         t.loading = false
         if (view === currentWebView) { swipe.isRefreshing = false; updateAddressBar() }
-        if (url != null && url.startsWith("http") && !t.isHome) {
+        if (!isPrivate && url != null && url.startsWith("http") && !t.isHome) {
             val title = view.title
             io.execute { db.recordVisit(url, title) }
         }

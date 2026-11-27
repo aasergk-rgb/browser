@@ -26,6 +26,12 @@ object Prefs {
     fun barOnTop(c: Context) = sp(c).getString("bar_position", "bottom") == "top"
     fun pullToRefresh(c: Context) = sp(c).getBoolean("pull_to_refresh", true)
     fun searchSuggestions(c: Context) = sp(c).getBoolean("search_suggestions", true)
+    // Super Private mode
+    fun privateLock(c: Context) = sp(c).getBoolean("private_lock", true)
+    fun privateAutoWipeMinutes(c: Context) = sp(c).getString("private_autowipe", "5")?.toIntOrNull() ?: 5
+    fun privateHttpsOnly(c: Context) = sp(c).getBoolean("private_https_only", true)
+    fun privateJavascript(c: Context) = sp(c).getBoolean("private_js", true)
+    fun privateAntiFingerprint(c: Context) = sp(c).getBoolean("private_antifp", true)
     fun searchEngine(c: Context) = sp(c).getString(KEY_SEARCH, "google") ?: "google"
 
     fun searchUrl(c: Context, query: String): String {

@@ -27,7 +27,11 @@ object AdBlocker {
     const val KEY_LIST = "adblock_list"
     private const val KEY_ALLOW = "adblock_allow"
     private const val KEY_UPDATED = "adblock_updated"
-    private const val FILE = "adblock_hosts_dl.txt"
+    private const val FILE = "adblock_hosts_dl.txt"  // legacy single-list file
+    private fun listFile(c: Context, key: String) = File(c.filesDir, "adblock_list_$key.txt")
+
+    /** Super Private mode: merge every list, extra tracker list, in-memory allow list only. */
+    @Volatile var strict = false
     private const val WEEK = 7L * 24 * 60 * 60 * 1000
 
     val LISTS = mapOf(
@@ -72,20 +76,29 @@ object AdBlocker {
         if (loaded) return
         loaded = true
         val app = c.applicationContext
-        enabled = sp(app).getBoolean(KEY_ENABLED, true)
-        allow = sp(app).getStringSet(KEY_ALLOW, emptySet())!!.toSet()
+        enabled = strict || sp(app).getBoolean(KEY_ENABLED, true)
+        allow = if (strict) emptySet() else sp(app).getStringSet(KEY_ALLOW, emptySet())!!.toSet()
         io.execute {
             reload(app)
-            val last = sp(app).getLong(KEY_UPDATED, 0)
-            if (enabled && System.currentTimeMillis() - last > WEEK) update(app, null)
+            if (strict) {
+                // strongest mode: make sure every list is present and fresh
+                if (LISTS.keys.any { !listFile(app, it).exists() || System.currentTimeMillis() - listFile(app, it).lastModified() > WEEK }) {
+                    updateAll(app)
+                }
+            } else {
+                val last = sp(app).getLong(KEY_UPDATED, 0)
+                if (enabled && System.currentTimeMillis() - last > WEEK) update(app, null)
+            }
         }
     }
 
     private fun reload(c: Context) {
         val set = HashSet<String>(8192)
         try { c.assets.open("adblock_hosts.txt").bufferedReader().useLines { parse(it, set) } } catch (_: Exception) {}
-        val f = File(c.filesDir, FILE)
-        if (f.exists()) try { f.bufferedReader().useLines { parse(it, set) } } catch (_: Exception) {}
+        val files = if (strict) LISTS.keys.map { listFile(c, it) } + File(c.filesDir, FILE)
+        else listOf(listFile(c, sp(c).getString(KEY_LIST, "pgl") ?: "pgl")).let { l -> if (l[0].exists()) l else listOf(File(c.filesDir, FILE)) }
+        for (f in files) if (f.exists()) try { f.bufferedReader().useLines { parse(it, set) } } catch (_: Exception) {}
+        if (strict) try { c.assets.open("adblock_strict_hosts.txt").bufferedReader().useLines { parse(it, set) } } catch (_: Exception) {}
         set.removeAll(NEVER)
         domains = set
     }
@@ -109,23 +122,34 @@ object AdBlocker {
         val app = c.applicationContext
         io.execute {
             var ok = false
-            try {
-                val key = sp(app).getString(KEY_LIST, "pgl") ?: "pgl"
-                val url = LISTS[key] ?: LISTS.getValue("pgl")
-                val conn = URL(url).openConnection() as HttpURLConnection
-                conn.connectTimeout = 15000
-                conn.readTimeout = 30000
-                if (conn.responseCode in 200..299) {
-                    val tmp = File(app.filesDir, "$FILE.tmp")
-                    conn.inputStream.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
-                    if (tmp.length() > 1000) {
-                        tmp.renameTo(File(app.filesDir, FILE))
-                        sp(app).edit().putLong(KEY_UPDATED, System.currentTimeMillis()).apply()
-                        reload(app)
-                        ok = true
-                    } else tmp.delete()
-                }
-            } catch (_: Exception) {}
+            val key = sp(app).getString(KEY_LIST, "pgl") ?: "pgl"
+            ok = download(app, key)
+            if (ok) {
+                if (!strict) sp(app).edit().putLong(KEY_UPDATED, System.currentTimeMillis()).apply()
+                reload(app)
+            }
+            val n = domains.size
+            callback?.let { cb -> main.post { cb(ok, n) } }
+        }
+    }
+
+    private fun download(c: Context, key: String): Boolean = try {
+        val conn = URL(LISTS[key] ?: LISTS.getValue("pgl")).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000
+        conn.readTimeout = 30000
+        if (conn.responseCode in 200..299) {
+            val tmp = File(c.filesDir, "adblock_$key.${android.os.Process.myPid()}.tmp")
+            conn.inputStream.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+            if (tmp.length() > 1000) tmp.renameTo(listFile(c, key)) else { tmp.delete(); false }
+        } else false
+    } catch (_: Exception) { false }
+
+    /** Download every list (used by the strongest / private mode). */
+    fun updateAll(c: Context, callback: ((Boolean, Int) -> Unit)? = null) {
+        val app = c.applicationContext
+        io.execute {
+            val ok = LISTS.keys.map { download(app, it) }.any { it }
+            reload(app)
             val n = domains.size
             callback?.let { cb -> main.post { cb(ok, n) } }
         }
@@ -133,12 +157,13 @@ object AdBlocker {
 
     fun setEnabled(c: Context, on: Boolean) {
         enabled = on
-        sp(c).edit().putBoolean(KEY_ENABLED, on).apply()
+        if (!strict) sp(c).edit().putBoolean(KEY_ENABLED, on).apply()
         configVersion++
     }
 
     /** Refresh from preferences (after the settings screen changed something). */
     fun refresh(c: Context) {
+        if (strict) return
         val on = sp(c).getBoolean(KEY_ENABLED, true)
         if (on != enabled) { enabled = on; configVersion++ }
     }
@@ -162,7 +187,8 @@ object AdBlocker {
         val s = allow.toMutableSet()
         if (allowed) { s.add(h); s.add(host) } else { s.remove(h); s.remove(host) }
         allow = s
-        sp(c).edit().putStringSet(KEY_ALLOW, s).apply()
+        // private mode: never persist which sites were visited
+        if (!strict) sp(c).edit().putStringSet(KEY_ALLOW, s).apply()
         configVersion++
     }
 

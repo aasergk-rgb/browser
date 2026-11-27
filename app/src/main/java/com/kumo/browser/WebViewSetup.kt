@@ -38,6 +38,7 @@ interface WebHost {
     fun onCloseWindow(view: WebView) {}
     fun onRendererGone(view: WebView) {}
     fun onThemeColor(view: WebView, color: Int?) {}
+    fun onMainFrameError(view: WebView, url: Uri, errorCode: Int) {}
 }
 
 object WebViewSetup {
@@ -46,9 +47,13 @@ object WebViewSetup {
     private fun bridgeScript(c: Context): String {
         val base = scriptCache ?: c.assets.open("media_bridge.js").bufferedReader().use { it.readText() }
             .also { scriptCache = it }
-        val bg = Prefs.backgroundPlay(c)
+        val bg = Prefs.backgroundPlay(c) && !PrivateMode.isPrivateProcess
         return "window.__KUMO_BG__=$bg;\n$base"
     }
+
+    private var privacyCache: String? = null
+    private fun privacyScript(c: Context): String =
+        privacyCache ?: c.assets.open("privacy.js").bufferedReader().use { it.readText() }.also { privacyCache = it }
 
     private var adblockCache: String? = null
 
@@ -77,15 +82,27 @@ object WebViewSetup {
 
     fun mobileUserAgent(c: Context): String = WebSettings.getDefaultUserAgent(c)
 
+    private fun chromeMajor(c: Context): String =
+        Regex("Chrome/(\\d+)").find(WebSettings.getDefaultUserAgent(c))?.groupValues?.get(1) ?: "130"
+
+    /** Chrome's "reduced" UA: no device model, no Android version, no WebView marker. */
+    fun reducedMobileUserAgent(c: Context) =
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeMajor(c)}.0.0.0 Mobile Safari/537.36"
+
     fun desktopUserAgent(c: Context): String {
         val ua = WebSettings.getDefaultUserAgent(c)
-        val chrome = Regex("Chrome/[\\d.]+").find(ua)?.value ?: "Chrome/130.0.0.0"
+        val chrome = if (PrivateMode.isPrivateProcess) "Chrome/${chromeMajor(c)}.0.0.0"
+        else Regex("Chrome/[\\d.]+").find(ua)?.value ?: "Chrome/130.0.0.0"
         return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) $chrome Safari/537.36"
     }
 
     fun setDesktopMode(view: WebView, desktop: Boolean) {
         val c = view.context
-        view.settings.userAgentString = if (desktop) desktopUserAgent(c) else null
+        view.settings.userAgentString = when {
+            desktop -> desktopUserAgent(c)
+            PrivateMode.isPrivateProcess -> reducedMobileUserAgent(c)
+            else -> null
+        }
         view.settings.useWideViewPort = true
         view.settings.loadWithOverviewMode = desktop
         view.setTag(R.id.tag_desktop, desktop)
@@ -95,7 +112,7 @@ object WebViewSetup {
 
     @SuppressLint("SetJavaScriptEnabled")
     fun create(context: Context, host: WebHost, incognito: Boolean = false): WebView {
-        val wv = KumoWebView(context)
+        val wv = KumoWebView(context, PrivateMode.isPrivateProcess)
         configure(wv, host)
         return wv
     }
@@ -123,7 +140,19 @@ object WebViewSetup {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, true)
         }
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, Prefs.thirdPartyCookies(c))
+        val priv = PrivateMode.isPrivateProcess
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, Prefs.thirdPartyCookies(c) && !priv)
+        // Don't tell websites which app is loading them (X-Requested-With header)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+            WebSettingsCompat.setRequestedWithHeaderOriginAllowList(wv.settings, emptySet())
+        }
+        if (priv) {
+            wv.settings.setGeolocationEnabled(false)
+            wv.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            wv.settings.javaScriptEnabled = Prefs.privateJavascript(c)
+            // keep keyboards / autofill services from seeing page content
+            wv.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
         setDesktopMode(wv, Prefs.desktopDefault(c))
 
         // Media bridge: message channel that works for every frame (incl. iframes)
@@ -134,6 +163,7 @@ object WebViewSetup {
         }
         val hasDocStart = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         if (hasDocStart) {
+            if (priv && Prefs.privateAntiFingerprint(c)) WebViewCompat.addDocumentStartJavaScript(wv, privacyScript(c), setOf("*"))
             WebViewCompat.addDocumentStartJavaScript(wv, bridgeScript(c), setOf("*"))
         }
         AdBlocker.init(c)
@@ -157,6 +187,7 @@ object WebViewSetup {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 AdBlocker.onPageStarted(view, url)
                 if (!hasDocStart) {
+                    if (priv && Prefs.privateAntiFingerprint(view.context)) view.evaluateJavascript(privacyScript(view.context), null)
                     view.evaluateJavascript(bridgeScript(view.context), null)
                     if (AdBlocker.activeFor(view)) view.evaluateJavascript(adblockScript(view.context), null)
                 }
@@ -175,6 +206,10 @@ object WebViewSetup {
 
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                 host.onUrlChanged(view, url)
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                if (request.isForMainFrame) host.onMainFrameError(view, request.url, error.errorCode)
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {

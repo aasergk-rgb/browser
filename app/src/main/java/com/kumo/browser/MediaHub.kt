@@ -48,6 +48,9 @@ object MediaHub {
     var state: MediaState = MediaState()
         private set
 
+    /** False in the private process: no media notification / lock screen controls. */
+    var serviceEnabled = true
+
     /** Label of the owner of the playing web view (browser or a web app) for the notification. */
     var ownerLabel: String = ""
     var ownerIntentFactory: (() -> android.content.Intent)? = null
