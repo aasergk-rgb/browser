@@ -142,6 +142,13 @@
     setTimeout(function () { if (m.paused && !commandedPause && bgMode) { try { m.play(); } catch (e) { } } }, 150);
   }
 
+  // Network came back (e.g. after the device woke from Doze): resume what the network drop paused
+  window.addEventListener('online', function () {
+    var m = current;
+    if (!BG || !bgMode || commandedPause || !m || !m.paused || m.ended) return;
+    setTimeout(function () { if (m.paused && !commandedPause && bgMode) { try { m.play(); } catch (e) { } } }, 800);
+  });
+
   document.addEventListener('play', function (e) {
     if (e.target instanceof HTMLMediaElement) { attach(e.target); current = e.target; report(); }
   }, true);

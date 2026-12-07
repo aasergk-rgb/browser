@@ -37,16 +37,24 @@ class MediaPlaybackService : Service() {
         const val EXTRA_CMD = "cmd"
 
         @Volatile private var running = false
+        private var instance: MediaPlaybackService? = null
+
+        /** Stop the service after media stayed paused this long (the user really stopped listening). */
+        private const val PAUSED_TIMEOUT_MS = 15 * 60 * 1000L
 
         fun update(c: Context) {
             if (!MediaHub.serviceEnabled) return
             val s = MediaHub.state
-            val hasSession = MediaHub.activeWebView != null && (s.playing || s.position > 0 || s.duration > 0)
-            if (!hasSession) {
+            if (MediaHub.activeWebView == null) {
+                // the playing page / tab is gone
                 if (running) c.stopService(Intent(c, MediaPlaybackService::class.java))
                 return
             }
-            if (!s.playing && !running) return // don't start a service just for a paused element
+            // Already running: just refresh. Never stop here on a transient "paused / duration 0" report
+            // (YouTube Music sends one between tracks) - once stopped, Android does not allow restarting a
+            // foreground service from the background and Doze then cuts the network a few minutes later.
+            instance?.let { if (it.inForeground) { it.refresh(); return } }
+            if (!s.playing) return // don't start a service just for a paused element
             val i = Intent(c, MediaPlaybackService::class.java).setAction(ACTION_UPDATE)
             try {
                 ContextCompat.startForegroundService(c, i)
@@ -66,12 +74,20 @@ class MediaPlaybackService : Service() {
     private var artUrl: String? = null
     private var artBitmap: Bitmap? = null
     private var inForeground = false
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+    private val handler by lazy { android.os.Handler(mainLooper) }
+    private val pausedTimeout = Runnable {
+        if (!MediaHub.state.playing) { MediaHub.command("pause"); stopSelf() }
+    }
+
+    fun refresh() = showNotification()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         running = true
+        instance = this
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
@@ -209,8 +225,10 @@ class MediaPlaybackService : Service() {
             getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n)
         }
 
-        // Keep the CPU awake while audio is playing with the screen off
+        // Keep the CPU and Wi-Fi awake while playing with the screen off (like ExoPlayer's WAKE_MODE_NETWORK):
+        // without the Wi-Fi lock the radio may sleep and streaming stalls once the buffer runs out.
         if (s.playing) {
+            handler.removeCallbacks(pausedTimeout)
             if (wakeLock == null) {
                 wakeLock = getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KumoBrowser:media").apply {
@@ -218,8 +236,21 @@ class MediaPlaybackService : Service() {
                     }
             }
             wakeLock?.acquire(3 * 60 * 60 * 1000L)
+            try {
+                if (wifiLock == null) {
+                    @Suppress("DEPRECATION")
+                    wifiLock = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+                        .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "KumoBrowser:media")
+                        .apply { setReferenceCounted(false) }
+                }
+                if (wifiLock?.isHeld == false) wifiLock?.acquire()
+            } catch (_: Exception) {}
         } else {
+            // Keep the foreground service (and the network) for a while: the next track usually starts in a moment
+            handler.removeCallbacks(pausedTimeout)
+            handler.postDelayed(pausedTimeout, PAUSED_TIMEOUT_MS)
             wakeLock?.release()
+            try { if (wifiLock?.isHeld == true) wifiLock?.release() } catch (_: Exception) {}
         }
     }
 
@@ -254,8 +285,11 @@ class MediaPlaybackService : Service() {
 
     override fun onDestroy() {
         running = false
+        if (instance === this) instance = null
         inForeground = false
+        handler.removeCallbacks(pausedTimeout)
         wakeLock?.release()
+        try { if (wifiLock?.isHeld == true) wifiLock?.release() } catch (_: Exception) {}
         session.isActive = false
         session.release()
         io.shutdownNow()
