@@ -32,6 +32,9 @@ class SettingsActivity : AppCompatActivity() {
                 Toast.makeText(requireContext(), R.string.cleared, Toast.LENGTH_SHORT).show()
                 true
             }
+            findPreference<Preference>("playback_check")?.setOnPreferenceClickListener {
+                startActivity(android.content.Intent(requireContext(), PlaybackCheckActivity::class.java)); true
+            }
             AdBlocker.init(requireContext())
             val upd = findPreference<Preference>("adblock_update")!!
             fun status() {

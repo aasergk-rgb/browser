@@ -125,6 +125,9 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         val intent = ownerIntent()
         MediaHub.ownerIntentFactory = { intent }
         updatePipParams()
+        if (state.playing && !isFinishing && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            DeviceSupport.maybeShowHint(this)
+        }
     }
 
     override fun onPipReady(webView: WebView, width: Int, height: Int) {
@@ -218,6 +221,12 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
     // ---------------- Picture-in-Picture ----------------
     private fun pipSupported() = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
+    /** Video playing in the visible page and the user wants PiP on Home. */
+    private fun autoPipEligible(): Boolean {
+        val wv = currentWebView ?: return false
+        return !isPrivate && Prefs.autoPip(this) && MediaHub.isVideoPlayingIn(wv)
+    }
+
     private fun buildPipParams(w: Int = MediaHub.state.width, h: Int = MediaHub.state.height): PictureInPictureParams {
         val b = PictureInPictureParams.Builder()
         var ratio = if (w > 0 && h > 0) Rational(w, h) else Rational(16, 9)
@@ -234,6 +243,9 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         b.setActions(actions)
         if (Build.VERSION.SDK_INT >= 31) {
             b.setSeamlessResizeEnabled(false)
+            // Android 12+: let the system switch to PiP itself when going Home. This is what works with
+            // gesture navigation on MIUI / HyperOS, where entering from onUserLeaveHint is often too late.
+            b.setAutoEnterEnabled(autoPipEligible())
         }
         return b.build()
     }
@@ -247,33 +259,65 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         return RemoteAction(Icon.createWithResource(this, icon), getString(title), getString(title), pi)
     }
 
-    private fun updatePipParams(w: Int = MediaHub.state.width, h: Int = MediaHub.state.height) {
+    private var autoEnterArmed = false
+
+    protected fun updatePipParams(w: Int = MediaHub.state.width, h: Int = MediaHub.state.height) {
         if (!pipSupported()) return
-        try { setPictureInPictureParams(buildPipParams(w, h)) } catch (_: Exception) {}
+        try {
+            setPictureInPictureParams(buildPipParams(w, h))
+            autoEnterArmed = Build.VERSION.SDK_INT >= 31 && autoPipEligible()
+        } catch (_: Exception) {}
     }
 
     /** Enter PiP with the current video. Returns false if not possible. */
-    fun enterPip(): Boolean {
+    fun enterPip(manual: Boolean = true): Boolean {
         if (!pipSupported()) {
-            Toast.makeText(this, R.string.pip_unsupported, Toast.LENGTH_SHORT).show()
+            if (manual) Toast.makeText(this, R.string.pip_unsupported, Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (!DeviceSupport.pipAllowed(this)) {
+            if (manual) showPipBlocked()
             return false
         }
         val wv = currentWebView ?: return false
         if (customView == null) MediaHub.requestPipLayout(wv)
-        return try {
+        val ok = try {
             enterPictureInPictureMode(buildPipParams())
         } catch (e: Exception) {
-            Toast.makeText(this, R.string.pip_unsupported, Toast.LENGTH_SHORT).show()
             false
         }
+        if (!ok) {
+            if (customView == null) MediaHub.exitPipLayout(wv)
+            if (manual) showPipBlocked()
+        }
+        return ok
+    }
+
+    private fun showPipBlocked() {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.pip_blocked_title)
+            .setMessage(if (DeviceSupport.isXiaomi) R.string.pip_blocked_xiaomi else R.string.pip_blocked_generic)
+            .setPositiveButton(R.string.check_hint_open) { _, _ ->
+                startActivity(Intent(this, PlaybackCheckActivity::class.java))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         val wv = currentWebView ?: return
-        if (!isPrivate && Prefs.autoPip(this) && !inPip && MediaHub.isVideoPlayingIn(wv)) {
-            enterPip()
+        if (isPrivate || !Prefs.autoPip(this) || inPip) return
+        val reported = MediaHub.isVideoPlayingIn(wv)
+        // The page script could not report (blocked / old WebView) but a fullscreen video is playing
+        val unreported = !reported && MediaHub.activeWebView == null && customView != null && DeviceSupport.audioActive(this)
+        if (!reported && !unreported) return
+        if (reported && autoEnterArmed) {
+            // The system enters PiP by itself (setAutoEnterEnabled); only prepare the video layout.
+            if (customView == null) MediaHub.requestPipLayout(wv)
+            return
         }
+        enterPip(manual = false)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -281,6 +325,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         inPip = isInPictureInPictureMode
         if (isInPictureInPictureMode) {
             setChromeVisible(false)
+            if (customView == null) currentWebView?.let { MediaHub.requestPipLayout(it) }
             if (!pipReceiverRegistered) {
                 ContextCompat.registerReceiver(this, pipReceiver, IntentFilter(ACTION_PIP), ContextCompat.RECEIVER_NOT_EXPORTED)
                 pipReceiverRegistered = true
@@ -312,6 +357,22 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
     override fun onResume() {
         super.onResume()
         allWebViews().forEach { it.onResume(); WebViewSetup.syncAdblock(it) }
+        updatePipParams()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (isPrivate || isChangingConfigurations || !Prefs.backgroundPlay(this)) return
+        val wv = currentWebView ?: return
+        // Make sure the foreground service runs *before* we lose the foreground: Android 12+ refuses to
+        // start it from the background, and MIUI / HyperOS freeze apps without one.
+        if (MediaHub.isPlayingIn(wv)) MediaPlaybackService.update(this)
+        else if (MediaHub.activeWebView == null && DeviceSupport.audioActive(this)) {
+            // Audio is playing somewhere: adopt the page only if it really has a playing <video>/<audio>
+            wv.evaluateJavascript(
+                "(function(){var l=document.querySelectorAll('video,audio');for(var i=0;i<l.length;i++)if(!l[i].paused)return true;return false;})()"
+            ) { r -> if (r == "true" && MediaHub.activeWebView == null) MediaHub.adoptFallback(wv) }
+        }
     }
 
     override fun onStop() {

@@ -48,6 +48,15 @@ object MediaHub {
     var state: MediaState = MediaState()
         private set
 
+    /** Last time a page script reported media (shown in the playback check screen). */
+    var lastReportAt = 0L
+        private set
+    var lastReportTitle = ""
+        private set
+
+    /** True while we track a page natively because its script never reported (see [adoptFallback]). */
+    private var fallback = false
+
     /** False in the private process: no media notification / lock screen controls. */
     var serviceEnabled = true
 
@@ -87,6 +96,9 @@ object MediaHub {
                 )
                 // A paused report from a non-active view must not steal the session
                 if (!s.playing && activeView?.get() != null && activeView?.get() !== view) return
+                lastReportAt = System.currentTimeMillis()
+                lastReportTitle = s.title
+                fallback = false
                 if (s.playing) pauseOthers(view, proxy)
                 activeView = WeakReference(view)
                 activeProxy = proxy
@@ -117,8 +129,44 @@ object MediaHub {
 
     fun command(cmd: String, arg: Double = 0.0) {
         main.post {
-            val p = activeProxy ?: return@post
-            try { p.postMessage(cmdJson(cmd, arg)) } catch (_: Exception) {}
+            val p = activeProxy
+            if (p != null) {
+                try { p.postMessage(cmdJson(cmd, arg)) } catch (_: Exception) {}
+                return@post
+            }
+            if (fallback) fallbackCommand(cmd, arg)
+        }
+    }
+
+    /**
+     * Audio is playing in [view] but the page script never reported it (script blocked, old WebView…).
+     * Track it natively so the media notification / foreground service still keep playback alive.
+     */
+    fun adoptFallback(view: WebView) {
+        if (activeView?.get() != null && activeProxy != null) return
+        activeView = WeakReference(view)
+        activeProxy = null
+        activeIsMainFrame = true
+        fallback = true
+        state = MediaState(playing = true, isVideo = true, title = view.title ?: "", page = view.url ?: "")
+        listeners.toList().forEach { it.onMediaStateChanged(view, state) }
+        MediaPlaybackService.update(appContext)
+    }
+
+    private fun fallbackCommand(cmd: String, arg: Double) {
+        val v = activeView?.get() ?: return
+        val js = "(function(c,a){var l=document.querySelectorAll('video,audio'),m=null;" +
+                "for(var i=0;i<l.length;i++){if(!l[i].paused){m=l[i];break;}}m=m||l[0];if(!m)return;" +
+                "if(c=='play')m.play();else if(c=='pause'||c=='stop')m.pause();" +
+                "else if(c=='toggle'){m.paused?m.play():m.pause();}else if(c=='seek')m.currentTime=a;" +
+                "else if(c=='next')m.currentTime=Math.min(m.duration||0,m.currentTime+10);" +
+                "else if(c=='prev')m.currentTime=Math.max(0,m.currentTime-10);})('$cmd',$arg)"
+        try { v.evaluateJavascript(js, null) } catch (_: Exception) {}
+        val playing = when (cmd) { "play" -> true; "pause", "stop" -> false; "toggle" -> !state.playing; else -> state.playing }
+        if (playing != state.playing) {
+            state = state.copy(playing = playing)
+            listeners.toList().forEach { it.onMediaStateChanged(v, state) }
+            MediaPlaybackService.update(appContext)
         }
     }
 
@@ -154,12 +202,14 @@ object MediaHub {
         if (activeView?.get() === view) {
             activeView = null
             activeProxy = null
+            fallback = false
             state = MediaState()
             MediaPlaybackService.update(appContext)
         }
     }
 
     fun clear() {
+        fallback = false
         activeView = null
         activeProxy = null
         state = MediaState()

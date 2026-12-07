@@ -183,4 +183,47 @@
     <string name="pref_private_fp">フィンガープリント対策</string>
     <string name="pref_private_fp_sum">一部のサイトで表示や動作が変わる場合があります</string>
     <string name="shortcut_private">Vault</string>
+
+    <!-- PiP / background playback check -->
+    <string name="check_title">PiP・バックグラウンド再生のチェック</string>
+    <string name="check_pref_sum">小窓やバックグラウンド再生が動かないときはここを確認</string>
+    <string name="check_ok">✅ OK</string>
+    <string name="check_ng">⚠️ 要設定（タップして開く）</string>
+    <string name="check_open_failed">設定画面を開けませんでした。端末の設定 → アプリ → Prism から変更してください</string>
+    <string name="check_intro_title">状態</string>
+    <string name="check_all_ok">準備OK</string>
+    <string name="check_need_fix">設定が必要な項目があります</string>
+    <string name="check_intro_xiaomi">Xiaomi / Redmi / POCO（HyperOS・MIUI）は、インストールしたばかりのアプリの小窓表示とバックグラウンド動作を強く制限します。下の項目を順にタップして許可してください。</string>
+    <string name="check_intro_generic">小窓（PiP）とバックグラウンド再生に必要な端末の設定です。</string>
+    <string name="check_system">端末の設定</string>
+    <string name="check_pip">ピクチャーインピクチャーの許可</string>
+    <string name="check_pip_sum">「ピクチャーインピクチャー」をオンにします（特別なアプリアクセス）</string>
+    <string name="check_battery">バッテリー：制限なし</string>
+    <string name="check_battery_sum">バッテリー最適化の対象から外して、バックグラウンドで止められないようにします</string>
+    <string name="check_battery_sum_xiaomi">「バッテリーセーバー」を「制限なし」にします。これがオフだと画面を閉じて数秒〜数分で再生が止まります</string>
+    <string name="check_battery_opt">バッテリー最適化の除外</string>
+    <string name="check_battery_opt_sum">Android標準のバッテリー最適化からも除外します</string>
+    <string name="check_notif">通知</string>
+    <string name="check_notif_sum">再生中の通知（ロック画面の操作ボタン）に必要です</string>
+    <string name="check_xiaomi">Xiaomi 専用の設定</string>
+    <string name="check_autostart">自動起動</string>
+    <string name="check_autostart_sum">Prism をオンにします（バックグラウンドで終了されにくくなります）</string>
+    <string name="check_other_perms">その他の権限</string>
+    <string name="check_other_perms_sum">「バックグラウンドで実行中に新しいウィンドウを開く」「ロック画面に表示」を許可します</string>
+    <string name="check_lock_recents">最近のアプリでロック</string>
+    <string name="check_lock_recents_sum">最近のアプリ一覧で Prism のカードを長押し（または下にスワイプ）して🔒を付けると、メモリ解放で終了されません</string>
+    <string name="check_app">アプリ</string>
+    <string name="check_webview">WebView</string>
+    <string name="check_detect">再生の検出</string>
+    <string name="check_detect_none">まだ検出していません。動画や音楽を再生してからこの画面を開き直してください</string>
+    <string name="check_detect_ok">OK：「%1$s」（%2$s）</string>
+    <string name="check_device">端末</string>
+    <string name="check_hint_title">小窓・バックグラウンド再生の設定</string>
+    <string name="check_hint_xiaomi">Xiaomi 端末では、小窓（PiP）とバックグラウンド再生を使うために端末側の許可がいくつか必要です。チェック画面から1タップずつ設定できます。</string>
+    <string name="check_hint_generic">小窓（PiP）やバックグラウンド再生に必要な端末の設定がオフになっています。チェック画面から設定できます。</string>
+    <string name="check_hint_open">チェック画面を開く</string>
+    <string name="later">あとで</string>
+    <string name="pip_blocked_title">小窓を開けませんでした</string>
+    <string name="pip_blocked_xiaomi">Xiaomi 端末では「ピクチャーインピクチャー」の許可が必要です。チェック画面から許可してください。</string>
+    <string name="pip_blocked_generic">端末の設定でこのアプリのピクチャーインピクチャーが許可されていない可能性があります。</string>
 </resources>

@@ -282,6 +282,7 @@ open class MainActivity : BaseWebActivity() {
         updateAddressBar()
         updateTabCount()
         if (findBar.isVisible) hideFind()
+        updatePipParams()
     }
 
     private fun showHome(home: Boolean) {
