@@ -226,4 +226,7 @@
     <string name="pip_blocked_title">小窓を開けませんでした</string>
     <string name="pip_blocked_xiaomi">Xiaomi 端末では「ピクチャーインピクチャー」の許可が必要です。チェック画面から許可してください。</string>
     <string name="pip_blocked_generic">端末の設定でこのアプリのピクチャーインピクチャーが許可されていない可能性があります。</string>
+    <string name="check_log">再生ログ</string>
+    <string name="check_log_empty">まだ記録がありません。動画を再生してからこの画面を開き直してください</string>
+    <string name="check_log_copy">タップでログ全体をコピー（不具合報告に貼り付けてください）</string>
 </resources>

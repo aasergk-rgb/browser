@@ -23,6 +23,7 @@ data class MediaState(
     val height: Int = 0,
     val hasNext: Boolean = false,
     val hasPrev: Boolean = false,
+    val muted: Boolean = false,
     val page: String = "",
     val updatedAt: Long = System.currentTimeMillis(),
 )
@@ -64,6 +65,26 @@ object MediaHub {
     var ownerLabel: String = ""
     var ownerIntentFactory: (() -> android.content.Intent)? = null
 
+    // ---------- Debug log (last 150 lines, shown in the playback check screen) ----------
+    private val logLines = ArrayDeque<String>()
+    private val timeFmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+
+    fun log(msg: String) {
+        synchronized(logLines) {
+            logLines.addLast(timeFmt.format(java.util.Date()) + " " + msg)
+            while (logLines.size > 150) logLines.removeFirst()
+        }
+    }
+
+    fun logText(): String = synchronized(logLines) { logLines.joinToString("\n") }
+
+    private fun hostOf(url: String) = try { android.net.Uri.parse(url).host ?: "" } catch (e: Exception) { "" }
+
+    /** Which Kotlin code asked for a command (class.method), for the debug log. */
+    private fun caller(): String = Throwable().stackTrace
+        .drop(1).firstOrNull { !it.className.startsWith("com.kumo.browser.MediaHub") }
+        ?.let { it.className.substringAfterLast('.') + "." + it.methodName } ?: "?"
+
     fun init(c: Context) {
         appContext = c.applicationContext
     }
@@ -92,10 +113,17 @@ object MediaHub {
                     height = o.optInt("height"),
                     hasNext = o.optBoolean("hasNext"),
                     hasPrev = o.optBoolean("hasPrev"),
+                    muted = o.optBoolean("muted"),
                     page = o.optString("page"),
                 )
-                // A paused report from a non-active view must not steal the session
-                if (!s.playing && activeView?.get() != null && activeView?.get() !== view) return
+                val other = activeView?.get() != null && activeProxy !== proxy
+                // A paused report from another page / frame must not steal the session
+                if (!s.playing && other && activeView?.get() !== view) return
+                // Muted autoplay (YouTube feed previews, background videos) must not take over / pause real playback
+                if (s.playing && s.muted && other && state.playing) {
+                    log("ignore muted autoplay in ${hostOf(s.page)}")
+                    return
+                }
                 lastReportAt = System.currentTimeMillis()
                 lastReportTitle = s.title
                 fallback = false
@@ -107,6 +135,7 @@ object MediaHub {
                 listeners.toList().forEach { it.onMediaStateChanged(view, s) }
                 MediaPlaybackService.update(appContext)
             }
+            "log" -> log(hostOf(view.url ?: "") + ": " + o.optString("msg"))
             "pipReady" -> {
                 val w = o.optInt("width", 16)
                 val h = o.optInt("height", 9)
@@ -120,6 +149,7 @@ object MediaHub {
         val prevView = activeView?.get()
         val prevProxy = activeProxy
         if (prevProxy != null && prevProxy !== proxy && state.playing && prevView !== view) {
+            log("pause other page ${hostOf(state.page)} (new playback in ${hostOf(view.url ?: "")})")
             try { prevProxy.postMessage(cmdJson("pause")) } catch (_: Exception) {}
         }
     }
@@ -128,6 +158,7 @@ object MediaHub {
         JSONObject().put("cmd", cmd).put("arg", arg).toString()
 
     fun command(cmd: String, arg: Double = 0.0) {
+        if (cmd != "bg" || arg != 0.0) log("command $cmd" + (if (arg != 0.0) " $arg" else "") + " <- " + caller())
         main.post {
             val p = activeProxy
             if (p != null) {

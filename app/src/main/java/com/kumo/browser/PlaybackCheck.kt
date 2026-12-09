@@ -244,6 +244,15 @@ class PlaybackCheckActivity : AppCompatActivity() {
             item(app, R.string.check_detect, if (last == 0L) getString(R.string.check_detect_none)
             else getString(R.string.check_detect_ok, MediaHub.lastReportTitle.ifBlank { "-" },
                 android.text.format.DateUtils.getRelativeTimeSpanString(last).toString()))
+            val logText = MediaHub.logText()
+            item(app, R.string.check_log, if (logText.isEmpty()) getString(R.string.check_log_empty)
+            else getString(R.string.check_log_copy) + "\n\n" + logText.lines().takeLast(8).joinToString("\n")) {
+                val cm = c.getSystemService(android.content.ClipboardManager::class.java)
+                val dev = "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} / Prism ${BuildConfig.VERSION_NAME} / " +
+                        (wvPkg?.let { "WebView ${it.versionName}" } ?: "")
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Prism log", dev + "\n" + logText))
+                Toast.makeText(c, R.string.copied, Toast.LENGTH_SHORT).show()
+            }
             item(app, R.string.check_device, "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         }
     }

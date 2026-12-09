@@ -118,6 +118,7 @@
       duration: isFinite(m.duration) ? m.duration : 0,
       position: m.currentTime || 0,
       rate: m.playbackRate || 1,
+      muted: !!m.muted || m.volume === 0,
       width: m.videoWidth || 0,
       height: m.videoHeight || 0,
       hasNext: !!handlers.nexttrack,
@@ -158,6 +159,32 @@
     var m = current;
     if (!BG || !bgMode || commandedPause || !m || !m.paused || m.ended) return;
     setTimeout(function () { if (m.paused && !commandedPause && bgMode) { try { m.play(); } catch (e) { } } }, 800);
+  });
+
+  // ---------- Debug log (shown in Settings > PiP / background playback check) ----------
+  function shortSrc(m) { var u = m.currentSrc || m.src || ''; return u.slice(0, 5) === 'blob:' ? 'blob' : u.slice(-30); }
+  function dlog(msg) { post({ type: 'log', msg: (window.top === window ? '' : '[iframe] ') + msg }); }
+  var lastPauseStack = '';
+  hook(HTMLMediaElement.prototype, 'pause', function (t, self, args) {
+    try {
+      var st = (new Error().stack || '').split('\n').slice(2, 6).map(function (l) {
+        return l.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\//, '').slice(0, 70);
+      }).join(' < ');
+      lastPauseStack = (commandedPause ? 'native ' : '') + st;
+    } catch (e) { }
+    return Reflect.apply(t, self, args);
+  });
+  ['play', 'pause', 'ended', 'error', 'emptied'].forEach(function (t) {
+    document.addEventListener(t, function (e) {
+      var m = e.target;
+      if (!(m instanceof HTMLMediaElement)) return;
+      var info = t + ' ' + m.tagName.toLowerCase() + ' t=' + (m.currentTime || 0).toFixed(1) +
+        (m.muted ? ' muted' : '') + ' src=' + shortSrc(m) +
+        ' hidden=' + document.hidden + ' focus=' + document.hasFocus();
+      if (t === 'pause') { info += ' by=' + (lastPauseStack || 'engine/unknown'); lastPauseStack = ''; }
+      if (t === 'error' && m.error) info += ' code=' + m.error.code + ' ' + (m.error.message || '');
+      dlog(info);
+    }, true);
   });
 
   document.addEventListener('play', function (e) {

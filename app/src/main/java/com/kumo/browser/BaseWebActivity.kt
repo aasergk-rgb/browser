@@ -309,6 +309,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
+        MediaHub.log("pip " + (if (isInPictureInPictureMode) "enter" else "exit"))
         if (isInPictureInPictureMode) {
             setChromeVisible(false)
             if (customView == null) currentWebView?.let { MediaHub.requestPipLayout(it) }
@@ -343,12 +344,14 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
 
     override fun onResume() {
         super.onResume()
+        MediaHub.log("${javaClass.simpleName} resume")
         allWebViews().forEach { it.onResume(); WebViewSetup.syncAdblock(it) }
         updatePipParams()
     }
 
     override fun onPause() {
         super.onPause()
+        MediaHub.log("${javaClass.simpleName} pause" + (if (inPip) " (pip)" else ""))
         if (isPrivate || isChangingConfigurations || !Prefs.backgroundPlay(this)) return
         val wv = currentWebView ?: return
         // Make sure the foreground service runs *before* we lose the foreground: Android 12+ refuses to
@@ -364,6 +367,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
 
     override fun onStop() {
         super.onStop()
+        MediaHub.log("${javaClass.simpleName} stop")
         if (!isPrivate && Prefs.backgroundPlay(this) && !inPip) {
             currentWebView?.let { if (MediaHub.isPlayingIn(it)) MediaHub.command("bg", 1.0) }
         }
