@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.RectF
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -271,17 +272,101 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
             return false
         }
         val wv = currentWebView ?: return false
-        if (customView == null) MediaHub.requestPipLayout(wv)
+        val cv = customView
+        if (cv != null) freezeForPip(cv, null) else {
+            freezeForPip(wv, RectF(0f, 0f, wv.width.toFloat(), wv.width * 9f / 16f))
+            locateVideo(wv)
+        }
         val ok = try {
             enterPictureInPictureMode(buildPipParams())
         } catch (e: Exception) {
             false
         }
         if (!ok) {
-            if (customView == null) MediaHub.exitPipLayout(wv)
+            unfreezePip()
             if (manual) showPipBlocked()
         }
         return ok
+    }
+
+    // ---------------- PiP without touching the page ----------------
+    // The page must not notice PiP: YouTube pauses its player as soon as the window shrinks / the layout
+    // changes. So the web view keeps its full-screen size and is only *scaled* so that the video area
+    // fills the small PiP window.
+
+    private class Frozen(val view: View, val w: Int, val h: Int, val lpW: Int, val lpH: Int, var rect: RectF?)
+
+    private var frozen: Frozen? = null
+
+    private val pipLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyPipTransform() }
+
+    private fun freezeForPip(v: View, rect: RectF?) {
+        unfreezePip()
+        if (v.width == 0 || v.height == 0) return
+        val lp = v.layoutParams ?: return
+        frozen = Frozen(v, v.width, v.height, lp.width, lp.height, rect)
+        lp.width = v.width
+        lp.height = v.height
+        v.layoutParams = lp
+        v.pivotX = 0f
+        v.pivotY = 0f
+        (v.parent as? View)?.addOnLayoutChangeListener(pipLayoutListener)
+        MediaHub.log("pip freeze ${v.width}x${v.height}")
+    }
+
+    private fun applyPipTransform() {
+        val f = frozen ?: return
+        if (!inPip) return
+        val parent = f.view.parent as? View ?: return
+        val pw = parent.width.toFloat()
+        val ph = parent.height.toFloat()
+        if (pw <= 0 || ph <= 0) return
+        val r = f.rect ?: RectF(0f, 0f, f.w.toFloat(), f.h.toFloat())
+        if (r.width() <= 0 || r.height() <= 0) return
+        val s = minOf(pw / r.width(), ph / r.height())
+        f.view.scaleX = s
+        f.view.scaleY = s
+        f.view.translationX = (pw - r.width() * s) / 2 - r.left * s - f.view.left
+        f.view.translationY = (ph - r.height() * s) / 2 - r.top * s - f.view.top
+    }
+
+    private fun unfreezePip() {
+        val f = frozen ?: return
+        frozen = null
+        (f.view.parent as? View)?.removeOnLayoutChangeListener(pipLayoutListener)
+        f.view.scaleX = 1f; f.view.scaleY = 1f
+        f.view.translationX = 0f; f.view.translationY = 0f
+        f.view.layoutParams?.let { it.width = f.lpW; it.height = f.lpH; f.view.layoutParams = it }
+    }
+
+    /** Find the playing video (or the biggest video iframe) in the page and zoom PiP onto it. */
+    private fun locateVideo(wv: WebView) {
+        val js = "(function(){var b=null,ba=0;var l=document.querySelectorAll('video');" +
+                "for(var i=0;i<l.length;i++){var r=l[i].getBoundingClientRect(),a=r.width*r.height;if(!l[i].paused)a*=10;if(a>ba){ba=a;b=r;}}" +
+                "if(!b){var f=document.querySelectorAll('iframe');for(var j=0;j<f.length;j++){var q=f[j].getBoundingClientRect(),c=q.width*q.height;if(c>ba){ba=c;b=q;}}}" +
+                "if(!b||b.width<40||b.height<40)return null;return [b.left,b.top,b.width,b.height,window.innerWidth];})()"
+        wv.evaluateJavascript(js) { res ->
+            val f = frozen ?: return@evaluateJavascript
+            if (f.view !== wv) return@evaluateJavascript
+            val a = try { org.json.JSONArray(res) } catch (e: Exception) { null }
+            if (a == null || a.length() < 5) {
+                // Nothing visible to zoom onto (e.g. audio-only page): fall back to laying the video out in the page
+                MediaHub.log("pip: no video rect, page layout fallback")
+                unfreezePip()
+                MediaHub.requestPipLayout(wv)
+                return@evaluateJavascript
+            }
+            val k = f.w / a.getDouble(4).toFloat().coerceAtLeast(1f)
+            val rect = RectF(
+                (a.getDouble(0) * k).toFloat(), (a.getDouble(1) * k).toFloat(),
+                ((a.getDouble(0) + a.getDouble(2)) * k).toFloat(), ((a.getDouble(1) + a.getDouble(3)) * k).toFloat()
+            )
+            rect.intersect(0f, 0f, f.w.toFloat(), f.h.toFloat())
+            f.rect = rect
+            MediaHub.log("pip zoom to ${rect.toShortString()}")
+            applyPipTransform()
+            if (rect.width() > 0 && rect.height() > 0) updatePipParams(rect.width().toInt(), rect.height().toInt())
+        }
     }
 
     private fun showPipBlocked() {
@@ -312,7 +397,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         MediaHub.log("pip " + (if (isInPictureInPictureMode) "enter" else "exit"))
         if (isInPictureInPictureMode) {
             setChromeVisible(false)
-            if (customView == null) currentWebView?.let { MediaHub.requestPipLayout(it) }
+            applyPipTransform()
             if (!pipReceiverRegistered) {
                 ContextCompat.registerReceiver(this, pipReceiver, IntentFilter(ACTION_PIP), ContextCompat.RECEIVER_NOT_EXPORTED)
                 pipReceiverRegistered = true
@@ -321,6 +406,7 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
             if (pipReceiverRegistered) {
                 unregisterReceiver(pipReceiver); pipReceiverRegistered = false
             }
+            unfreezePip()
             currentWebView?.let { MediaHub.exitPipLayout(it) }
             if (customView == null) {
                 setChromeVisible(true)
