@@ -111,7 +111,7 @@
     '.ytp-suggested-action', 'ytm-paid-content-overlay-renderer', '.ytp-paid-content-overlay'
   ].join(',') + '{' + HIDE + '}');
 
-  // 3) Fallback: if an ad still plays, mute it (fast-forward on Music only) and press "Skip".
+  // 3) Fallback: if an ad still plays, mute it, fast-forward it and press "Skip".
   //    No seeking to the end: YouTube now stitches ads into the video itself (SSAP), so the "end"
   //    would be the end of the actual video and playback would stop right away.
   var mutedByUs = false, rateByUs = false;
@@ -119,8 +119,6 @@
     '.ytp-ad-skip-button-slot button,.ytp-ad-skip-button-container button,.videoAdUiSkipButton,' +
     'button[class*="skip-ad"],button[id^="skip-button"],[class*="ad-skip-button"],[class*="skip-ad-button"]';
 
-  // youtube.com (not Music) pauses / stalls ads whose speed is changed, so there we only mute and press "Skip".
-  var isMusic = /^music\./.test(host);
   var adStallAt = 0, adLastTime = -1;
 
   function tick() {
@@ -129,9 +127,7 @@
     var v = player ? player.querySelector('video') : null;
     if (adShowing && v) {
       if (!v.muted) { v.muted = true; mutedByUs = true; }
-      if (isMusic) {
-        try { if (v.playbackRate < 16) { v.playbackRate = 16; rateByUs = true; } } catch (e) { }
-      }
+      try { if (v.playbackRate < 16) { v.playbackRate = 16; rateByUs = true; } } catch (e) { }
       if (v.paused) { try { v.play(); } catch (e) { } }
       // Ad not progressing for 2 s -> nudge it
       if (v.currentTime === adLastTime) {
