@@ -10,9 +10,21 @@
 
   var BG = (window.__KUMO_BG__ !== false);
   var bridge = window.KumoBridge;
+  // youtube.com (not Music) checks the page for modified browser functions and stops the stream when it
+  // finds some. The WebView itself keeps the page visible (KumoWebView), so we touch as little as possible there.
+  var STEALTH = /(^|\.)youtube\.com$/.test(location.hostname) && !/^music\./.test(location.hostname);
+
+  // Wrap a native function with a Proxy: unlike a plain replacement, toString() etc. still look native.
+  function hook(obj, name, fn) {
+    try {
+      var orig = obj[name];
+      if (typeof orig !== 'function') return;
+      obj[name] = new Proxy(orig, { apply: function (t, self, args) { return fn(t, self, args); } });
+    } catch (e) { }
+  }
 
   // ---------- 1. Disguise page visibility ----------
-  if (BG) {
+  if (BG && !STEALTH) {
     try {
       var def = function (name, value) {
         Object.defineProperty(Document.prototype, name, {
@@ -24,7 +36,7 @@
       def('webkitHidden', false);
       def('visibilityState', 'visible');
       def('webkitVisibilityState', 'visible');
-      Document.prototype.hasFocus = function () { return true; };
+      hook(Document.prototype, 'hasFocus', function () { return true; });
     } catch (e) { }
     var stop = function (e) { e.stopImmediatePropagation(); };
     ['visibilitychange', 'webkitvisibilitychange'].forEach(function (t) {
@@ -50,11 +62,10 @@
 
   try {
     if (navigator.mediaSession && navigator.mediaSession.setActionHandler) {
-      var origSet = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
-      navigator.mediaSession.setActionHandler = function (action, handler) {
-        handlers[action] = handler;
-        try { origSet(action, handler); } catch (e) { }
-      };
+      hook(MediaSession.prototype, 'setActionHandler', function (t, self, args) {
+        handlers[args[0]] = args[1];
+        return Reflect.apply(t, self, args);
+      });
     }
   } catch (e) { }
 
@@ -154,16 +165,15 @@
   }, true);
 
   // Catch media elements that are not in the DOM (new Audio()) or inside shadow roots
-  try {
-    var origPlay = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      attach(this);
-      current = this;
-      var r = origPlay.apply(this, arguments);
+  if (!STEALTH) {
+    hook(HTMLMediaElement.prototype, 'play', function (t, self, args) {
+      attach(self);
+      current = self;
+      var r = Reflect.apply(t, self, args);
       setTimeout(report, 50);
       return r;
-    };
-  } catch (e) { }
+    });
+  }
 
   setInterval(function () {
     if (!current || (current.paused && !current.isConnected)) {

@@ -71,18 +71,16 @@
     return o;
   }
 
-  var nativeParse = JSON.parse;
-  var wrappedParse = function (text, reviver) {
-    return prune(nativeParse.call(JSON, text, reviver));
-  };
-  try { wrappedParse.toString = function () { return nativeParse.toString(); }; } catch (e) { }
-  JSON.parse = wrappedParse;
-
+  // Proxies keep the functions looking native (YouTube inspects them and stops playback otherwise)
   try {
-    var nativeJson = Response.prototype.json;
-    Response.prototype.json = function () {
-      return nativeJson.apply(this, arguments).then(prune);
-    };
+    JSON.parse = new Proxy(JSON.parse, {
+      apply: function (t, self, args) { return prune(Reflect.apply(t, self, args)); }
+    });
+  } catch (e) { }
+  try {
+    Response.prototype.json = new Proxy(Response.prototype.json, {
+      apply: function (t, self, args) { return Reflect.apply(t, self, args).then(prune); }
+    });
   } catch (e) { }
 
   ['ytInitialPlayerResponse', 'ytInitialData'].forEach(function (name) {
@@ -113,7 +111,9 @@
     '.ytp-suggested-action', 'ytm-paid-content-overlay-renderer', '.ytp-paid-content-overlay'
   ].join(',') + '{' + HIDE + '}');
 
-  // 3) Fallback: if an ad still plays, mute it, jump to the end and press "Skip"
+  // 3) Fallback: if an ad still plays, mute it, fast-forward it and press "Skip".
+  //    No seeking to the end: YouTube now stitches ads into the video itself (SSAP), so the "end"
+  //    would be the end of the actual video and playback would stop right away.
   var mutedByUs = false, rateByUs = false;
   var SKIP = '.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,' +
     '.ytp-ad-skip-button-slot button,.ytp-ad-skip-button-container button,.videoAdUiSkipButton,' +
@@ -126,9 +126,6 @@
     if (adShowing && v) {
       if (!v.muted) { v.muted = true; mutedByUs = true; }
       try { if (v.playbackRate < 16) { v.playbackRate = 16; rateByUs = true; } } catch (e) { }
-      if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.2) {
-        try { v.currentTime = v.duration - 0.1; } catch (e) { }
-      }
       if (v.paused) { try { v.play(); } catch (e) { } }
     } else if (v && (mutedByUs || rateByUs)) {
       if (mutedByUs) { v.muted = false; mutedByUs = false; }
