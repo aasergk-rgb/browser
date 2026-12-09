@@ -221,12 +221,6 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
     // ---------------- Picture-in-Picture ----------------
     private fun pipSupported() = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
-    /** Video playing in the visible page and the user wants PiP on Home. */
-    private fun autoPipEligible(): Boolean {
-        val wv = currentWebView ?: return false
-        return !isPrivate && Prefs.autoPip(this) && MediaHub.isVideoPlayingIn(wv)
-    }
-
     private fun buildPipParams(w: Int = MediaHub.state.width, h: Int = MediaHub.state.height): PictureInPictureParams {
         val b = PictureInPictureParams.Builder()
         var ratio = if (w > 0 && h > 0) Rational(w, h) else Rational(16, 9)
@@ -243,9 +237,9 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         b.setActions(actions)
         if (Build.VERSION.SDK_INT >= 31) {
             b.setSeamlessResizeEnabled(false)
-            // Android 12+: let the system switch to PiP itself when going Home. This is what works with
-            // gesture navigation on MIUI / HyperOS, where entering from onUserLeaveHint is often too late.
-            b.setAutoEnterEnabled(autoPipEligible())
+            // No setAutoEnterEnabled(): on some devices the system then also enters PiP when the screen turns
+            // off, the PiP window is dismissed by the lock screen and playback stops. We enter from onUserLeaveHint.
+            b.setAutoEnterEnabled(false)
         }
         return b.build()
     }
@@ -259,13 +253,10 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         return RemoteAction(Icon.createWithResource(this, icon), getString(title), getString(title), pi)
     }
 
-    private var autoEnterArmed = false
-
     protected fun updatePipParams(w: Int = MediaHub.state.width, h: Int = MediaHub.state.height) {
         if (!pipSupported()) return
         try {
             setPictureInPictureParams(buildPipParams(w, h))
-            autoEnterArmed = Build.VERSION.SDK_INT >= 31 && autoPipEligible()
         } catch (_: Exception) {}
     }
 
@@ -312,11 +303,6 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
         // The page script could not report (blocked / old WebView) but a fullscreen video is playing
         val unreported = !reported && MediaHub.activeWebView == null && customView != null && DeviceSupport.audioActive(this)
         if (!reported && !unreported) return
-        if (reported && autoEnterArmed) {
-            // The system enters PiP by itself (setAutoEnterEnabled); only prepare the video layout.
-            if (customView == null) MediaHub.requestPipLayout(wv)
-            return
-        }
         enterPip(manual = false)
     }
 
@@ -339,8 +325,9 @@ abstract class BaseWebActivity : AppCompatActivity(), WebHost, MediaHub.Listener
                 setChromeVisible(true)
                 setFullscreenUi(false)
             }
-            if (lifecycle.currentState == Lifecycle.State.CREATED) {
-                // PiP window was dismissed by the user -> stop the video
+            val screenOn = getSystemService(android.os.PowerManager::class.java).isInteractive
+            if (lifecycle.currentState == Lifecycle.State.CREATED && screenOn && !isFinishing) {
+                // PiP window was dismissed by the user (not by the screen turning off) -> stop the video
                 currentWebView?.let { if (MediaHub.isPlayingIn(it)) MediaHub.command("pause") }
             }
         }
